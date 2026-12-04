@@ -1,0 +1,990 @@
+
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ChangeEvent, FormEvent } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/client";
+
+type News = {
+  id: string;
+  title: string;
+  category: string;
+  date: string;
+  excerpt: string;
+  content: string;
+  image_url: string | null;
+  status: "Dipublikasikan" | "Draft";
+};
+
+type NewsForm = {
+  title: string;
+  category: string;
+  date: string;
+  excerpt: string;
+  content: string;
+};
+
+const emptyForm: NewsForm = {
+  title: "",
+  category: "Sosial",
+  date: "",
+  excerpt: "",
+  content: "",
+};
+
+const categories = [
+  "Sosial",
+  "Kemanusiaan",
+  "Pendidikan",
+  "Pemberdayaan UMKM",
+  "Informasi Yayasan",
+];
+
+const navigation = [
+  { label: "Dashboard", href: "/admin/dashboard" },
+  { label: "Kelola Program", href: "/admin/program" },
+  { label: "Kelola Kegiatan", href: "/admin/kegiatan" },
+  { label: "Kelola Berita", href: "/admin/berita" },
+  { label: "Kelola Galeri", href: "/admin/galeri" },
+  { label: "Data Anggota", href: "/admin/anggota" },
+  { label: "Data Donasi", href: "/admin/donasi" },
+];
+
+const inputClass =
+  "w-full rounded-xl border border-[#e5e8e2] bg-white px-4 py-3 text-sm text-[#26332e] outline-none transition placeholder:text-[#9ca59e] focus:border-[#153f32] focus:ring-2 focus:ring-[#153f32]/10";
+
+const supabase = createClient();
+const BUCKET_NAME = "content-images";
+
+function getLocalDate() {
+  const now = new Date();
+  const offset = now.getTimezoneOffset();
+  return new Date(now.getTime() - offset * 60000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+function formatDate(date: string) {
+  if (!date) return "Tanggal belum ditentukan";
+
+  return new Date(`${date}T00:00:00`).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function getStoragePath(imageUrl: string | null) {
+  if (!imageUrl) return null;
+
+  const marker = `/storage/v1/object/public/${BUCKET_NAME}/`;
+  const index = imageUrl.indexOf(marker);
+
+  if (index === -1) return null;
+
+  return imageUrl
+    .slice(index + marker.length)
+    .split("?")[0]
+    .split("/")
+    .map((part) => {
+      try {
+        return decodeURIComponent(part);
+      } catch {
+        return part;
+      }
+    })
+    .join("/");
+}
+
+export default function AdminNewsPage() {
+  const [news, setNews] = useState<News[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [pageError, setPageError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formData, setFormData] = useState<NewsForm>(emptyForm);
+  const [coverImage, setCoverImage] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [imageError, setImageError] = useState("");
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // ==========================================
+  // MENGAMBIL DATA BERITA DARI SUPABASE
+  // ==========================================
+
+  const fetchNews = useCallback(async () => {
+    setIsLoading(true);
+    setPageError("");
+
+    const { data, error } = await supabase
+      .from("articles")
+      .select("*")
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      setPageError(`Gagal mengambil data berita: ${error.message}`);
+      setNews([]);
+    } else {
+      setNews((data ?? []) as News[]);
+    }
+
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchNews();
+  }, [fetchNews]);
+
+  const publishedCount = news.filter(
+    (item) => item.status === "Dipublikasikan"
+  ).length;
+
+  // ==========================================
+  // MODAL TAMBAH BERITA
+  // ==========================================
+
+  const openAddModal = () => {
+    setEditingId(null);
+    setFormData({
+      ...emptyForm,
+      date: getLocalDate(),
+    });
+    setCoverImage("");
+    setSelectedFile(null);
+    setImageError("");
+    setIsModalOpen(true);
+  };
+
+  // ==========================================
+  // MODAL EDIT BERITA
+  // ==========================================
+
+  const openEditModal = (item: News) => {
+    setEditingId(item.id);
+
+    setFormData({
+      title: item.title,
+      category: item.category,
+      date: item.date,
+      excerpt: item.excerpt,
+      content: item.content,
+    });
+
+    setCoverImage(item.image_url ?? "");
+    setSelectedFile(null);
+    setImageError("");
+    setIsModalOpen(true);
+  };
+
+  // ==========================================
+  // PILIH GAMBAR
+  // ==========================================
+
+  const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setImageError("File harus berupa gambar.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError("Ukuran gambar maksimal 5 MB.");
+      e.target.value = "";
+      return;
+    }
+
+    if (coverImage.startsWith("blob:")) {
+      URL.revokeObjectURL(coverImage);
+    }
+
+    setSelectedFile(file);
+    setCoverImage(URL.createObjectURL(file));
+    setImageError("");
+    e.target.value = "";
+  };
+
+  // ==========================================
+  // HAPUS GAMBAR DARI FORM
+  // ==========================================
+
+  const removeImage = () => {
+    if (coverImage.startsWith("blob:")) {
+      URL.revokeObjectURL(coverImage);
+    }
+
+    setCoverImage("");
+    setSelectedFile(null);
+    setImageError("");
+  };
+
+  // ==========================================
+  // TUTUP MODAL
+  // ==========================================
+
+  const closeModal = () => {
+    if (coverImage.startsWith("blob:")) {
+      URL.revokeObjectURL(coverImage);
+    }
+
+    setIsModalOpen(false);
+    setEditingId(null);
+    setFormData(emptyForm);
+    setCoverImage("");
+    setSelectedFile(null);
+    setImageError("");
+  };
+
+  // ==========================================
+  // UPLOAD GAMBAR KE SUPABASE STORAGE
+  // ==========================================
+
+  const uploadImage = async (file: File, userId: string) => {
+    const safeFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, "-");
+
+    const filePath = `berita/${userId}/${crypto.randomUUID()}-${safeFileName}`;
+
+    const { error } = await supabase.storage
+      .from(BUCKET_NAME)
+      .upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type,
+      });
+
+    if (error) {
+      throw new Error(`Gagal mengunggah gambar: ${error.message}`);
+    }
+
+    const { data } = supabase.storage
+      .from(BUCKET_NAME)
+      .getPublicUrl(filePath);
+
+    return {
+      imageUrl: data.publicUrl,
+      filePath,
+    };
+  };
+
+  // ==========================================
+  // SIMPAN BERITA
+  // ==========================================
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    if (!formData.title.trim()) {
+      setPageError("Judul berita wajib diisi.");
+      return;
+    }
+
+    if (!formData.excerpt.trim() || !formData.content.trim()) {
+      setPageError("Ringkasan dan isi berita wajib diisi.");
+      return;
+    }
+
+    setIsSaving(true);
+    setPageError("");
+    setSuccessMessage("");
+
+    let uploadedFilePath: string | null = null;
+
+    try {
+      // Pastikan pengguna sudah login
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
+
+      if (authError || !user) {
+        throw new Error(
+          "Sesi login tidak ditemukan. Silakan login kembali sebagai admin."
+        );
+      }
+
+      // Ambil data berita lama jika sedang mengedit
+      const existingNews =
+        editingId !== null
+          ? news.find((item) => item.id === editingId)
+          : null;
+
+      let imageUrl: string | null = coverImage || null;
+
+      // Upload gambar baru jika dipilih
+      if (selectedFile) {
+        const uploaded = await uploadImage(selectedFile, user.id);
+
+        imageUrl = uploaded.imageUrl;
+        uploadedFilePath = uploaded.filePath;
+      }
+
+      const payload = {
+        title: formData.title.trim(),
+        category: formData.category,
+        date: formData.date || getLocalDate(),
+        excerpt: formData.excerpt.trim(),
+        content: formData.content.trim(),
+        image_url: imageUrl,
+      };
+
+      if (editingId !== null) {
+        // UPDATE BERITA
+        const { error } = await supabase
+          .from("articles")
+          .update(payload)
+          .eq("id", editingId);
+
+        if (error) {
+          throw new Error(`Gagal memperbarui berita: ${error.message}`);
+        }
+
+        // Hapus gambar lama jika sudah diganti atau dihapus
+        if (
+          existingNews?.image_url &&
+          existingNews.image_url !== imageUrl
+        ) {
+          const oldPath = getStoragePath(existingNews.image_url);
+
+          if (oldPath) {
+            const { error: removeError } = await supabase.storage
+              .from(BUCKET_NAME)
+              .remove([oldPath]);
+
+            if (removeError) {
+              console.error("Gagal menghapus gambar lama:", removeError);
+            }
+          }
+        }
+
+        setSuccessMessage("Berita berhasil diperbarui.");
+      } else {
+        // INSERT BERITA BARU
+        const { error } = await supabase.from("articles").insert({
+          ...payload,
+          status: "Draft",
+          created_by: user.id,
+        });
+
+        if (error) {
+          throw new Error(`Gagal menambahkan berita: ${error.message}`);
+        }
+
+        setSuccessMessage("Berita berhasil ditambahkan sebagai Draft.");
+      }
+
+      closeModal();
+      await fetchNews();
+    } catch (error) {
+      // Jika upload berhasil tetapi penyimpanan database gagal,
+      // hapus file baru agar tidak meninggalkan file yatim.
+      if (uploadedFilePath) {
+        await supabase.storage
+          .from(BUCKET_NAME)
+          .remove([uploadedFilePath]);
+      }
+
+      setPageError(
+        error instanceof Error
+          ? error.message
+          : "Terjadi kesalahan saat menyimpan berita."
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // ==========================================
+  // UBAH STATUS BERITA
+  // ==========================================
+
+  const toggleStatus = async (item: News) => {
+    const newStatus =
+      item.status === "Dipublikasikan"
+        ? "Draft"
+        : "Dipublikasikan";
+
+    setPageError("");
+    setSuccessMessage("");
+
+    const { error } = await supabase
+      .from("articles")
+      .update({ status: newStatus })
+      .eq("id", item.id);
+
+    if (error) {
+      setPageError(`Gagal mengubah status: ${error.message}`);
+      return;
+    }
+
+    setSuccessMessage(
+      newStatus === "Dipublikasikan"
+        ? "Berita berhasil dipublikasikan."
+        : "Berita berhasil dijadikan Draft."
+    );
+
+    await fetchNews();
+  };
+
+  // ==========================================
+  // HAPUS BERITA
+  // ==========================================
+
+  const handleDelete = async (item: News) => {
+    const confirmed = window.confirm(
+      `Yakin ingin menghapus berita "${item.title}"?`
+    );
+
+    if (!confirmed) return;
+
+    setPageError("");
+    setSuccessMessage("");
+
+    const { error } = await supabase
+      .from("articles")
+      .delete()
+      .eq("id", item.id);
+
+    if (error) {
+      setPageError(`Gagal menghapus berita: ${error.message}`);
+      return;
+    }
+
+    // Hapus gambar dari Storage jika tersedia
+    const imagePath = getStoragePath(item.image_url);
+
+    if (imagePath) {
+      const { error: storageError } = await supabase.storage
+        .from(BUCKET_NAME)
+        .remove([imagePath]);
+
+      if (storageError) {
+        console.error("Gagal menghapus gambar:", storageError);
+      }
+    }
+
+    setSuccessMessage("Berita berhasil dihapus.");
+    await fetchNews();
+  };
+
+  return (
+    <main className="min-h-screen bg-[#f7f7f2]">
+      <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+        <div className="grid items-start gap-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-8">
+
+          {/* SIDEBAR */}
+          <aside className="h-fit rounded-2xl border border-[#e5e8e2] bg-white p-5 shadow-sm">
+            <div className="mb-6 border-b border-[#e5e8e2] pb-5">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#b18d42]">
+                Administrator
+              </p>
+
+              <h2 className="mt-2 text-xl font-bold text-[#153f32]">
+                Panel Admin
+              </h2>
+
+              <p className="mt-1 text-xs text-[#6b756f]">
+                Cakrawala Garda Indonesia
+              </p>
+            </div>
+
+            <nav className="space-y-1.5">
+              {navigation.map((item) => {
+                const active = item.href === "/admin/berita";
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex min-h-11 items-center rounded-xl px-4 py-3 text-sm font-medium transition ${
+                      active
+                        ? "bg-[#153f32] !text-white shadow-sm"
+                        : "text-[#59665e] hover:bg-[#f2f5f0] hover:text-[#153f32]"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+
+              <div className="my-4 border-t border-[#e5e8e2]" />
+
+              <Link
+                href="/admin/login"
+                className="flex min-h-11 items-center rounded-xl px-4 py-3 text-sm font-medium !text-red-600 transition hover:bg-red-50"
+              >
+                Keluar
+              </Link>
+            </nav>
+          </aside>
+
+          {/* MAIN CONTENT */}
+          <section className="min-w-0 space-y-7">
+
+            {/* HEADER */}
+            <div className="flex flex-col justify-between gap-5 rounded-2xl border border-[#e5e8e2] bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:p-7">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#b18d42]">
+                  Manajemen Konten
+                </p>
+
+                <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#153f32] sm:text-3xl">
+                  Kelola Berita
+                </h1>
+
+                <p className="mt-2 text-sm leading-6 text-[#6b756f]">
+                  Kelola informasi, artikel, dan berita terbaru yayasan.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={openAddModal}
+                className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#153f32] px-5 py-3 text-sm font-semibold !text-white shadow-sm transition hover:bg-[#102f26] focus:outline-none focus:ring-4 focus:ring-[#153f32]/15"
+              >
+                <span className="text-lg leading-none">+</span>
+                Tambah Berita
+              </button>
+            </div>
+
+            {/* NOTIFICATION */}
+            {pageError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
+                {pageError}
+              </div>
+            )}
+
+            {successMessage && (
+              <div className="rounded-xl border border-green-200 bg-green-50 px-5 py-4 text-sm text-green-700">
+                {successMessage}
+              </div>
+            )}
+
+            {/* STATISTICS */}
+            <div className="grid gap-4 sm:grid-cols-3">
+              {[
+                {
+                  label: "Total Berita",
+                  value: news.length,
+                  note: "Seluruh artikel berita",
+                  icon: "▤",
+                  style: "bg-[#edf2ed] text-[#153f32]",
+                },
+                {
+                  label: "Dipublikasikan",
+                  value: publishedCount,
+                  note: "Tampil di website",
+                  icon: "✓",
+                  style: "bg-green-50 text-green-700",
+                },
+                {
+                  label: "Draft",
+                  value: news.length - publishedCount,
+                  note: "Belum dipublikasikan",
+                  icon: "◷",
+                  style: "bg-amber-50 text-amber-700",
+                },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="rounded-2xl border border-[#e5e8e2] bg-white p-5 shadow-sm"
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium text-[#6b756f]">
+                      {stat.label}
+                    </p>
+
+                    <span
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl text-lg ${stat.style}`}
+                    >
+                      {stat.icon}
+                    </span>
+                  </div>
+
+                  <p className="mt-4 text-3xl font-bold text-[#153f32]">
+                    {stat.value}
+                  </p>
+
+                  <p className="mt-1 text-xs text-[#8a948d]">
+                    {stat.note}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* NEWS LIST */}
+            <div className="overflow-hidden rounded-2xl border border-[#e5e8e2] bg-white shadow-sm">
+              <div className="flex flex-col justify-between gap-3 border-b border-[#e5e8e2] px-6 py-5 sm:flex-row sm:items-center sm:px-7">
+                <div>
+                  <h2 className="text-base font-bold text-[#153f32]">
+                    Daftar Berita Yayasan
+                  </h2>
+
+                  <p className="mt-1 text-sm text-[#6b756f]">
+                    Informasi berita yang dikelola untuk website yayasan.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={fetchNews}
+                  disabled={isLoading}
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#e5e8e2] px-4 py-2 text-xs font-semibold text-[#526157] transition hover:bg-[#f2f5f0] disabled:opacity-50"
+                >
+                  {isLoading ? "Memuat..." : "↻ Refresh"}
+                </button>
+              </div>
+
+              <div className="divide-y divide-[#edf0eb]">
+                {isLoading ? (
+                  <div className="px-6 py-16 text-center text-sm text-[#6b756f]">
+                    Memuat data berita dari Supabase...
+                  </div>
+                ) : (
+                  <>
+                    {news.map((item, index) => (
+                      <article
+                        key={item.id}
+                        className="p-5 transition hover:bg-[#fcfcfa] sm:p-6"
+                      >
+                        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+
+                          {/* NEWS INFORMATION */}
+                          <div className="flex min-w-0 flex-1 gap-4">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#edf2ed] text-sm font-bold text-[#153f32]">
+                              {String(index + 1).padStart(2, "0")}
+                            </div>
+
+                            <div className="min-w-0 flex-1">
+                              <h3 className="text-sm font-bold leading-6 text-[#153f32] sm:text-base">
+                                {item.title}
+                              </h3>
+
+                              <p className="mt-1 text-xs font-semibold text-[#b18d42]">
+                                {item.category}
+                              </p>
+
+                              <p className="mt-2 text-xs text-[#8a948d]">
+                                {formatDate(item.date)}
+                              </p>
+
+                              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6b756f]">
+                                {item.excerpt}
+                              </p>
+
+                              <div className="mt-3 flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
+                                    item.status === "Dipublikasikan"
+                                      ? "bg-green-50 text-green-700"
+                                      : "bg-amber-50 text-amber-700"
+                                  }`}
+                                >
+                                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                                  {item.status}
+                                </span>
+
+                                <span className="rounded-full bg-[#f2f4f0] px-3 py-1.5 text-xs font-medium text-[#59665e]">
+                                  {item.image_url
+                                    ? "Sampul tersedia"
+                                    : "Belum ada sampul"}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* COVER PREVIEW */}
+                          {item.image_url && (
+                            <div className="w-full shrink-0 overflow-hidden rounded-xl border border-[#e5e8e2] sm:max-w-[150px] xl:w-[150px]">
+                              <img
+                                src={item.image_url}
+                                alt={`Sampul ${item.title}`}
+                                className="aspect-video w-full object-cover"
+                              />
+                            </div>
+                          )}
+
+                          {/* ACTION BUTTONS */}
+                          <div className="flex w-full flex-wrap gap-2 border-t border-[#edf0eb] pt-4 xl:w-auto xl:shrink-0 xl:justify-end xl:border-0 xl:pt-0">
+                            <button
+                              type="button"
+                              onClick={() => toggleStatus(item)}
+                              className="inline-flex min-h-10 flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-[#dce4dc] bg-white px-3 py-2 text-xs font-semibold !text-[#526157] transition hover:border-[#153f32] hover:bg-[#f2f5f0] hover:!text-[#153f32] disabled:opacity-50 sm:flex-none sm:px-4"
+                            >
+                              {item.status === "Dipublikasikan"
+                                ? "Jadikan Draft"
+                                : "Publikasikan"}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(item)}
+                              className="inline-flex min-h-10 flex-1 items-center justify-center rounded-lg bg-[#edf2ed] px-4 py-2 text-xs font-semibold !text-[#153f32] transition hover:bg-[#dfe9df] sm:flex-none"
+                            >
+                              Edit
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(item)}
+                              className="inline-flex min-h-10 flex-1 items-center justify-center rounded-lg bg-red-50 px-4 py-2 text-xs font-semibold !text-red-600 transition hover:bg-red-100 sm:flex-none"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+
+                    {news.length === 0 && (
+                      <div className="px-6 py-16 text-center">
+                        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#edf2ed] text-2xl text-[#153f32]">
+                          ▤
+                        </div>
+
+                        <h3 className="mt-4 font-semibold text-[#153f32]">
+                          Belum Ada Berita
+                        </h3>
+
+                        <p className="mt-1 text-sm text-[#6b756f]">
+                          Silakan tambahkan berita terbaru yayasan.
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={openAddModal}
+                          className="mt-5 inline-flex min-h-10 items-center justify-center rounded-lg bg-[#153f32] px-5 py-2 text-sm font-semibold !text-white hover:bg-[#102f26]"
+                        >
+                          Tambah Berita
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {/* ADD / EDIT MODAL */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#102f26]/60 p-4 backdrop-blur-sm">
+          <div className="my-auto w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+
+            {/* MODAL HEADER */}
+            <div className="flex items-start justify-between border-b border-[#e5e8e2] px-6 py-5 sm:px-8">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#b18d42]">
+                  Manajemen Berita
+                </p>
+
+                <h2 className="mt-2 text-xl font-bold text-[#153f32]">
+                  {editingId !== null ? "Edit Berita" : "Tambah Berita"}
+                </h2>
+
+                <p className="mt-1 text-sm text-[#6b756f]">
+                  Lengkapi informasi berita yayasan.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={closeModal}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f2f4f0] text-xl !text-[#6b756f] transition hover:bg-red-50 hover:!text-red-600"
+                aria-label="Tutup"
+              >
+                ×
+              </button>
+            </div>
+
+            {/* MODAL FORM */}
+            <form onSubmit={handleSubmit} className="space-y-5 p-6 sm:p-8">
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-[#26332e]">
+                  Judul Berita
+                </label>
+
+                <input
+                  required
+                  value={formData.title}
+                  onChange={(e) =>
+                    setFormData({ ...formData, title: e.target.value })
+                  }
+                  placeholder="Masukkan judul berita"
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-[#26332e]">
+                    Kategori
+                  </label>
+
+                  <select
+                    value={formData.category}
+                    onChange={(e) =>
+                      setFormData({ ...formData, category: e.target.value })
+                    }
+                    className={inputClass}
+                  >
+                    {categories.map((category) => (
+                      <option key={category} value={category}>
+                        {category}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-[#26332e]">
+                    Tanggal Publikasi
+                  </label>
+
+                  <input
+                    type="date"
+                    value={formData.date}
+                    onChange={(e) =>
+                      setFormData({ ...formData, date: e.target.value })
+                    }
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-[#26332e]">
+                  Ringkasan Berita
+                </label>
+
+                <textarea
+                  required
+                  rows={3}
+                  value={formData.excerpt}
+                  onChange={(e) =>
+                    setFormData({ ...formData, excerpt: e.target.value })
+                  }
+                  placeholder="Tuliskan ringkasan singkat berita..."
+                  className={`${inputClass} resize-none`}
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-[#26332e]">
+                  Isi Berita
+                </label>
+
+                <textarea
+                  required
+                  rows={6}
+                  value={formData.content}
+                  onChange={(e) =>
+                    setFormData({ ...formData, content: e.target.value })
+                  }
+                  placeholder="Tuliskan isi berita secara lengkap..."
+                  className={`${inputClass} resize-y`}
+                />
+              </div>
+
+              {/* COVER IMAGE */}
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-[#26332e]">
+                  Gambar Sampul Berita
+                </label>
+
+                <div className="rounded-xl border border-dashed border-[#cbd6cb] bg-[#f9faf7] p-5">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="hidden"
+                  />
+
+                  <div className="text-center">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#edf2ed] text-2xl text-[#153f32]">
+                      ▧
+                    </div>
+
+                    <p className="mt-3 text-sm font-semibold text-[#153f32]">
+                      Unggah Gambar Sampul
+                    </p>
+
+                    <p className="mt-1 text-xs text-[#6b756f]">
+                      Format gambar bebas, maksimal 5 MB.
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-[#153f32] px-5 py-2 text-sm font-semibold !text-white transition hover:bg-[#102f26]"
+                    >
+                      Pilih Gambar
+                    </button>
+                  </div>
+                </div>
+
+                {imageError && (
+                  <p className="mt-2 text-xs font-medium text-red-600">
+                    {imageError}
+                  </p>
+                )}
+
+                {coverImage && (
+                  <div className="relative mt-4 overflow-hidden rounded-xl border border-[#e5e8e2]">
+                    <img
+                      src={coverImage}
+                      alt="Preview gambar sampul berita"
+                      className="aspect-video max-h-64 w-full object-cover"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={removeImage}
+                      className="absolute right-3 top-3 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold !text-white shadow-sm transition hover:bg-red-700"
+                    >
+                      Hapus Gambar
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* MODAL ACTIONS */}
+              <div className="flex flex-col-reverse gap-3 border-t border-[#e5e8e2] pt-5 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  disabled={isSaving}
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#e5e8e2] px-5 py-3 text-sm font-semibold !text-[#59665e] transition hover:bg-[#f7f7f2] disabled:opacity-50"
+                >
+                  Batal
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#153f32] px-5 py-3 text-sm font-semibold !text-white transition hover:bg-[#102f26] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSaving
+                    ? "Menyimpan..."
+                    : editingId !== null
+                      ? "Simpan Perubahan"
+                      : "Tambah Berita"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

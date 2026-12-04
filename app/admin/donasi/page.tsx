@@ -1,0 +1,952 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  CalendarDays,
+  Newspaper,
+  Images,
+  UserRound,
+  Wallet,
+  Menu,
+  ExternalLink,
+  X,
+  Search,
+  LoaderCircle,
+  CircleAlert,
+  CheckCircle2,
+  Clock3,
+  CreditCard,
+  Building2,
+  Heart,
+} from "lucide-react";
+
+type Donation = {
+  id: number;
+  donor: string;
+  email: string;
+  phone: string;
+  amount: number;
+  method: "Transfer Manual" | "Midtrans";
+  date: string;
+  program: string;
+  status: "Menunggu" | "Berhasil" | "Ditolak";
+  proof: string;
+};
+
+type FilterStatus = "Semua" | Donation["status"];
+type FilterMethod = "Semua" | Donation["method"];
+
+const initialDonations: Donation[] = [
+  {
+    id: 1,
+    donor: "Andi Pratama",
+    email: "andi@email.com",
+    phone: "081234567801",
+    amount: 100000,
+    method: "Transfer Manual",
+    date: "2026-11-18",
+    program: "Donasi Umum",
+    status: "Menunggu",
+    proof: "Bukti transfer belum tersedia",
+  },
+  {
+    id: 2,
+    donor: "Siti Rahma",
+    email: "siti@email.com",
+    phone: "081234567802",
+    amount: 250000,
+    method: "Midtrans",
+    date: "2026-11-19",
+    program: "Bantuan Pendidikan",
+    status: "Berhasil",
+    proof: "-",
+  },
+  {
+    id: 3,
+    donor: "Budi Santoso",
+    email: "budi@email.com",
+    phone: "081234567803",
+    amount: 50000,
+    method: "Transfer Manual",
+    date: "2026-11-19",
+    program: "Donasi Umum",
+    status: "Menunggu",
+    proof: "Bukti transfer belum tersedia",
+  },
+  {
+    id: 4,
+    donor: "Dewi Lestari",
+    email: "dewi@email.com",
+    phone: "085612345678",
+    amount: 500000,
+    method: "Midtrans",
+    date: "2026-11-20",
+    program: "Bantuan Kemanusiaan",
+    status: "Berhasil",
+    proof: "-",
+  },
+  {
+    id: 5,
+    donor: "Rizky Maulana",
+    email: "rizky@email.com",
+    phone: "081234567805",
+    amount: 100000,
+    method: "Transfer Manual",
+    date: "2026-11-20",
+    program: "Pemberdayaan UMKM",
+    status: "Ditolak",
+    proof: "Bukti transfer belum tersedia",
+  },
+];
+
+const menuGroups = [
+  {
+    title: "UTAMA",
+    items: [
+      { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
+    ],
+  },
+  {
+    title: "KONTEN WEBSITE",
+    items: [
+      { label: "Kelola Agenda", href: "/admin/agenda", icon: CalendarDays },
+      { label: "Kelola Berita", href: "/admin/berita", icon: Newspaper },
+      { label: "Kelola Galeri", href: "/admin/galeri", icon: Images },
+    ],
+  },
+  {
+    title: "MANAJEMEN",
+    items: [
+      { label: "Data Anggota", href: "/admin/anggota", icon: UserRound },
+      { label: "Data Donasi", href: "/admin/donasi", icon: Wallet },
+    ],
+  },
+];
+
+const inputClass =
+  "w-full rounded-xl border border-[#e5e8e2] bg-white px-4 py-3 text-sm text-[#26332e] outline-none transition placeholder:text-[#9ca59e] focus:border-[#153f32] focus:ring-2 focus:ring-[#153f32]/10";
+
+const buttonClass =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b18d42] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
+
+const formatRupiah = (amount: number) =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+
+function formatDate(date: string) {
+  const parsed = new Date(`${date}T00:00:00`);
+
+  if (Number.isNaN(parsed.getTime())) return date || "Tanggal tidak tersedia";
+
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  }).format(parsed);
+}
+
+function StatusBadge({ status }: { status: Donation["status"] }) {
+  const styles: Record<Donation["status"], string> = {
+    Menunggu: "bg-amber-50 text-amber-700",
+    Berhasil: "bg-green-50 text-green-700",
+    Ditolak: "bg-red-50 text-red-600",
+  };
+
+  const icons: Record<Donation["status"], ReactNode> = {
+    Menunggu: <Clock3 size={13} />,
+    Berhasil: <CheckCircle2 size={13} />,
+    Ditolak: <CircleAlert size={13} />,
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${styles[status]}`}
+    >
+      {icons[status]}
+      {status}
+    </span>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  note,
+  icon,
+  iconClass,
+  valueClass = "",
+}: {
+  label: string;
+  value: string | number;
+  note: string;
+  icon: ReactNode;
+  iconClass: string;
+  valueClass?: string;
+}) {
+  return (
+    <div className="min-w-0 rounded-2xl border border-[#e5e8e2] bg-white p-5 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-medium text-[#6b756f]">{label}</p>
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>
+          {icon}
+        </span>
+      </div>
+      <p className={`mt-4 break-words text-2xl font-bold text-[#153f32] sm:text-3xl ${valueClass}`}>
+        {value}
+      </p>
+      <p className="mt-1 text-xs leading-5 text-[#8a948d]">{note}</p>
+    </div>
+  );
+}
+
+export default function AdminDonationsPage() {
+  const pathname = usePathname();
+
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [donations, setDonations] = useState<Donation[]>(initialDonations);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<FilterStatus>("Semua");
+  const [methodFilter, setMethodFilter] = useState<FilterMethod>("Semua");
+  const [selectedDonation, setSelectedDonation] = useState<Donation | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const [adminName, setAdminName] = useState("Administrator");
+  const [adminRole, setAdminRole] = useState("Admin Yayasan");
+
+  const [notification, setNotification] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function getAdminInfo() {
+      try {
+        const response = await fetch("/api/admin/role", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        if (active) {
+          setAdminName(
+            typeof data.name === "string" && data.name.trim()
+              ? data.name.trim()
+              : "Administrator"
+          );
+          setAdminRole(data.isSuperAdmin ? "Super Admin" : "Admin Yayasan");
+        }
+      } catch (error) {
+        console.error("Gagal mengambil informasi administrator:", error);
+      }
+    }
+
+    void getAdminInfo();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!notification) return;
+
+    const timeout = window.setTimeout(() => setNotification(""), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [notification]);
+
+  // Modal: dukung Escape, penguncian scroll, dan pengembalian fokus.
+  useEffect(() => {
+    if (!isModalOpen) return;
+
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !busy) {
+        setIsModalOpen(false);
+        setSelectedDonation(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [isModalOpen, busy]);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSidebarOpen(false);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [sidebarOpen]);
+
+  const successfulDonations = useMemo(
+    () => donations.filter((item) => item.status === "Berhasil"),
+    [donations]
+  );
+
+  const totalCollected = useMemo(
+    () => successfulDonations.reduce((total, item) => total + item.amount, 0),
+    [successfulDonations]
+  );
+
+  const pendingCount = useMemo(
+    () => donations.filter((item) => item.status === "Menunggu").length,
+    [donations]
+  );
+
+  const manualCount = useMemo(
+    () => donations.filter((item) => item.method === "Transfer Manual").length,
+    [donations]
+  );
+
+  const midtransCount = useMemo(
+    () => donations.filter((item) => item.method === "Midtrans").length,
+    [donations]
+  );
+
+  const filteredDonations = useMemo(() => {
+    const keyword = search.trim().toLocaleLowerCase("id-ID");
+
+    return donations.filter((item) => {
+      const matchesSearch =
+        (item.donor ?? "").toLocaleLowerCase("id-ID").includes(keyword) ||
+        (item.email ?? "").toLocaleLowerCase("id-ID").includes(keyword) ||
+        (item.phone ?? "").includes(keyword) ||
+        (item.program ?? "").toLocaleLowerCase("id-ID").includes(keyword);
+
+      const matchesStatus = filter === "Semua" || item.status === filter;
+      const matchesMethod = methodFilter === "Semua" || item.method === methodFilter;
+
+      return matchesSearch && matchesStatus && matchesMethod;
+    });
+  }, [donations, search, filter, methodFilter]);
+
+  const openDetail = (donation: Donation) => {
+    setSelectedDonation(donation);
+    setIsModalOpen(true);
+  };
+
+  const closeDetail = () => {
+    if (busy) return;
+    setIsModalOpen(false);
+    setSelectedDonation(null);
+  };
+
+  // Perubahan status ini hanya simulasi lokal, belum tersimpan di database.
+  const updateStatus = (
+    id: number,
+    status: Donation["status"]
+  ) => {
+    if (busy) return;
+
+    setDonations((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, status } : item
+      )
+    );
+
+    setSelectedDonation((current) =>
+      current?.id === id ? { ...current, status } : current
+    );
+
+    setNotification(
+      `Status simulasi transaksi berhasil diubah menjadi ${status}. Perubahan belum tersimpan ke database.`
+    );
+  };
+
+  // Penghapusan ini hanya menghapus data contoh dari state browser.
+  const handleDelete = (id: number) => {
+    if (busy) return;
+
+    const confirmed = window.confirm(
+      "Hapus transaksi contoh ini dari tampilan simulasi?"
+    );
+
+    if (!confirmed) return;
+
+    setDonations((current) => current.filter((item) => item.id !== id));
+    setIsModalOpen(false);
+    setSelectedDonation(null);
+    setNotification("Transaksi contoh dihapus dari tampilan sementara.");
+  };
+
+  const resetFilters = () => {
+    setSearch("");
+    setFilter("Semua");
+    setMethodFilter("Semua");
+  };
+
+  const adminInitial = adminName.trim().charAt(0).toUpperCase() || "A";
+
+  return (
+    <main className="min-h-screen bg-[#f7f7f2]">
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Tutup menu navigasi"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+        />
+      )}
+
+      <aside
+        id="admin-sidebar"
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-[#102f26] text-white transition-transform duration-300 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        } lg:translate-x-0`}
+      >
+        <div className="border-b border-white/10 px-7 py-7">
+          <p className="text-lg font-bold tracking-wide">CAKRAWALA GARDA</p>
+          <p className="mt-1 text-xs text-white/55">Administrator Panel</p>
+        </div>
+
+        <nav aria-label="Navigasi admin" className="flex-1 space-y-7 overflow-y-auto px-4 py-7">
+          {menuGroups.map((group) => (
+            <div key={group.title}>
+              <p className="mb-3 px-3 text-[10px] font-bold tracking-[0.18em] text-white/40">
+                {group.title}
+              </p>
+
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = pathname === item.href;
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setSidebarOpen(false)}
+                      className={`flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d8b76a] ${
+                        active
+                          ? "bg-[#d8b76a] text-[#102f26] shadow-sm"
+                          : "text-white/75 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      <Icon size={18} strokeWidth={1.9} />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="border-t border-white/10 p-5">
+          <Link
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-white/75 transition hover:bg-white/10 hover:text-white"
+          >
+            <ExternalLink size={17} />
+            <span>Lihat Website</span>
+          </Link>
+
+          <form action="/admin/logout" method="POST">
+            <button
+              type="submit"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-red-300 transition hover:bg-red-500/10 hover:text-red-200"
+            >
+              <span className="text-lg leading-none">↪</span>
+              <span>Keluar dari Admin</span>
+            </button>
+          </form>
+
+          <p className="mt-4 border-t border-white/10 pt-4 text-[10px] text-white/35">
+            © 2026 Cakrawala Garda Indonesia
+          </p>
+        </div>
+      </aside>
+
+      <section className="min-w-0 lg:pl-72">
+        <div className="mx-auto max-w-[1440px] space-y-7 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+          <header className="flex items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Buka menu navigasi"
+                aria-expanded={sidebarOpen}
+                aria-controls="admin-sidebar"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#e5e8e2] bg-white text-[#153f32] transition hover:bg-[#f4f6f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b18d42] lg:hidden"
+              >
+                <Menu size={21} />
+              </button>
+
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#b18d42]">
+                  Administrator Panel
+                </p>
+                <h1 className="mt-1 text-xl font-bold text-[#153f32] sm:text-2xl">
+                  Data Donasi
+                </h1>
+              </div>
+            </div>
+
+            <div className="flex min-w-0 shrink-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]">
+                {adminInitial}
+              </div>
+              <div className="hidden min-w-0 sm:block">
+                <p className="max-w-[200px] truncate text-sm font-bold text-[#153f32]">
+                  {adminName}
+                </p>
+                <p className="text-xs text-[#929b94]">{adminRole}</p>
+              </div>
+            </div>
+          </header>
+
+          {notification && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="break-words rounded-xl border border-[#dce4dc] bg-white px-5 py-4 text-sm font-medium text-[#153f32] shadow-sm"
+            >
+              {notification}
+            </div>
+          )}
+
+          {/* PENTING: halaman ini masih menggunakan data contoh. */}
+          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-4 text-amber-900">
+            <CircleAlert size={19} className="mt-0.5 shrink-0" />
+            <div>
+              <p className="text-sm font-bold">Mode Simulasi — Data Contoh</p>
+              <p className="mt-1 text-xs leading-5 text-amber-800">
+                Data transaksi pada halaman ini belum terhubung ke database.
+                Perubahan status dan penghapusan hanya berlaku sementara di
+                tampilan browser dan akan kembali seperti semula saat halaman
+                dimuat ulang.
+              </p>
+            </div>
+          </div>
+
+          <section className="flex flex-col justify-between gap-5 rounded-2xl border border-[#e5e8e2] bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:p-7">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#b18d42]">
+                Administrator
+              </p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#153f32] sm:text-3xl">
+                Ringkasan Donasi
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6b756f]">
+                Pratinjau pengelolaan transaksi, pemeriksaan pembayaran, dan
+                donasi yang diterima yayasan.
+              </p>
+            </div>
+
+            <div className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl border border-[#e5e8e2] bg-[#f7f7f2] px-5 py-3 text-sm font-semibold text-[#153f32]">
+              {donations.length} Transaksi Contoh
+            </div>
+          </section>
+
+          <section aria-label="Statistik donasi" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label="Donasi Terkumpul"
+              value={formatRupiah(totalCollected)}
+              note="Total pembayaran berhasil (simulasi)"
+              icon={<Wallet size={19} />}
+              iconClass="bg-[#edf2ed] text-[#153f32]"
+              valueClass="text-xl sm:text-2xl"
+            />
+            <StatCard
+              label="Total Transaksi"
+              value={donations.length}
+              note="Seluruh transaksi contoh"
+              icon={<CreditCard size={19} />}
+              iconClass="bg-[#edf2ed] text-[#153f32]"
+            />
+            <StatCard
+              label="Menunggu Verifikasi"
+              value={pendingCount}
+              note="Transaksi contoh yang menunggu"
+              icon={<Clock3 size={19} />}
+              iconClass="bg-amber-50 text-amber-700"
+            />
+            <StatCard
+              label="Donasi Berhasil"
+              value={successfulDonations.length}
+              note="Transaksi contoh berstatus berhasil"
+              icon={<CheckCircle2 size={19} />}
+              iconClass="bg-green-50 text-green-700"
+            />
+          </section>
+
+          <section aria-label="Ringkasan metode pembayaran" className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-2xl border border-[#e5e8e2] bg-white p-5 shadow-sm sm:p-6">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium text-[#6b756f]">Metode Pembayaran</p>
+                  <h3 className="mt-1 text-base font-bold text-[#153f32]">Transfer Manual</h3>
+                </div>
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#edf2ed] text-[#153f32]">
+                  <Building2 size={21} />
+                </span>
+              </div>
+              <p className="mt-5 text-3xl font-bold text-[#153f32]">{manualCount}</p>
+              <p className="mt-1 text-xs text-[#8a948d]">Transaksi contoh menggunakan transfer bank</p>
+            </div>
+
+            <div className="rounded-2xl border border-[#e5e8e2] bg-white p-5 shadow-sm sm:p-6">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium text-[#6b756f]">Metode Pembayaran</p>
+                  <h3 className="mt-1 text-base font-bold text-[#153f32]">Midtrans</h3>
+                </div>
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#edf2ed] text-[#153f32]">
+                  <CreditCard size={21} />
+                </span>
+              </div>
+              <p className="mt-5 text-3xl font-bold text-[#153f32]">{midtransCount}</p>
+              <p className="mt-1 text-xs text-[#8a948d]">Transaksi contoh melalui payment gateway</p>
+            </div>
+          </section>
+
+          <section className="overflow-hidden rounded-2xl border border-[#e5e8e2] bg-white shadow-sm">
+            <div className="border-b border-[#e5e8e2] px-5 py-5 sm:px-7">
+              <div>
+                <h2 className="text-base font-bold text-[#153f32]">Riwayat Transaksi Donasi</h2>
+                <p className="mt-1 text-sm text-[#6b756f]">
+                  Daftar transaksi contoh untuk pratinjau tampilan admin.
+                </p>
+              </div>
+
+              <div className="mt-4 grid gap-3 md:grid-cols-3">
+                <div className="relative min-w-0">
+                  <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9ca59e]" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Cari nama, email, nomor..."
+                    aria-label="Cari donatur"
+                    className={`${inputClass} pl-11`}
+                  />
+                </div>
+
+                <select
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value as FilterStatus)}
+                  aria-label="Filter status donasi"
+                  className={inputClass}
+                >
+                  <option value="Semua">Semua Status</option>
+                  <option value="Menunggu">Menunggu</option>
+                  <option value="Berhasil">Berhasil</option>
+                  <option value="Ditolak">Ditolak</option>
+                </select>
+
+                <select
+                  value={methodFilter}
+                  onChange={(event) => setMethodFilter(event.target.value as FilterMethod)}
+                  aria-label="Filter metode pembayaran"
+                  className={inputClass}
+                >
+                  <option value="Semua">Semua Metode</option>
+                  <option value="Transfer Manual">Transfer Manual</option>
+                  <option value="Midtrans">Midtrans</option>
+                </select>
+              </div>
+            </div>
+
+            {filteredDonations.length > 0 ? (
+              <>
+                {/* Tabel untuk layar tablet dan desktop */}
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[850px] text-left">
+                    <thead className="bg-[#f8f9f6]">
+                      <tr className="text-xs font-semibold text-[#6b756f]">
+                        <th scope="col" className="px-6 py-4">Donatur</th>
+                        <th scope="col" className="px-5 py-4">Nominal</th>
+                        <th scope="col" className="px-5 py-4">Metode</th>
+                        <th scope="col" className="px-5 py-4">Tanggal</th>
+                        <th scope="col" className="px-5 py-4">Status</th>
+                        <th scope="col" className="px-6 py-4 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#edf0eb]">
+                      {filteredDonations.map((donation) => (
+                        <tr key={donation.id} className="transition hover:bg-[#fcfcfa]">
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#edf2ed] text-sm font-bold text-[#153f32]">
+                                {(donation.donor?.trim().charAt(0) || "?").toUpperCase()}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="break-words text-sm font-bold text-[#153f32]">{donation.donor}</p>
+                                <p className="mt-1 break-all text-xs text-[#8a948d]">{donation.email}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <p className="whitespace-nowrap text-sm font-bold text-[#153f32]">
+                              {formatRupiah(donation.amount)}
+                            </p>
+                            <p className="mt-1 text-xs text-[#8a948d]">
+                              Transaksi #{String(donation.id).padStart(3, "0")}
+                            </p>
+                          </td>
+                          <td className="px-5 py-4 text-sm text-[#526157]">{donation.method}</td>
+                          <td className="whitespace-nowrap px-5 py-4 text-sm text-[#6b756f]">
+                            {formatDate(donation.date)}
+                          </td>
+                          <td className="px-5 py-4"><StatusBadge status={donation.status} /></td>
+                          <td className="px-6 py-4">
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => openDetail(donation)}
+                                className={`${buttonClass} min-h-10 rounded-lg bg-[#edf2ed] px-4 py-2 text-xs text-[#153f32] hover:bg-[#dfe9df]`}
+                              >
+                                Detail
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Kartu transaksi untuk layar ponsel */}
+                <div className="grid gap-3 p-4 md:hidden">
+                  {filteredDonations.map((donation) => (
+                    <article key={donation.id} className="rounded-xl border border-[#e5e8e2] p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#edf2ed] text-sm font-bold text-[#153f32]">
+                            {(donation.donor?.trim().charAt(0) || "?").toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="break-words text-sm font-bold text-[#153f32]">{donation.donor}</p>
+                            <p className="break-all text-xs text-[#8a948d]">{donation.email}</p>
+                          </div>
+                        </div>
+                        <StatusBadge status={donation.status} />
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#edf0eb] pt-3">
+                        <div>
+                          <p className="text-xs text-[#8a948d]">Nominal</p>
+                          <p className="mt-1 break-words text-sm font-bold text-[#153f32]">
+                            {formatRupiah(donation.amount)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-[#8a948d]">Tanggal</p>
+                          <p className="mt-1 text-sm font-medium text-[#526157]">
+                            {formatDate(donation.date)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-[#8a948d]">Metode</p>
+                          <p className="mt-1 text-sm font-medium text-[#526157]">{donation.method}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-[#8a948d]">Program</p>
+                          <p className="mt-1 break-words text-sm font-medium text-[#526157]">{donation.program}</p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => openDetail(donation)}
+                        className={`${buttonClass} mt-4 min-h-10 w-full rounded-lg bg-[#edf2ed] px-4 py-2 text-xs text-[#153f32] hover:bg-[#dfe9df]`}
+                      >
+                        Lihat Detail
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="px-6 py-16 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#edf2ed] text-[#153f32]">
+                  <Heart size={26} />
+                </div>
+                <h3 className="mt-4 font-semibold text-[#153f32]">Transaksi Tidak Ditemukan</h3>
+                <p className="mt-1 text-sm text-[#6b756f]">
+                  Coba ubah kata kunci atau filter pencarian.
+                </p>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="mt-4 text-sm font-semibold text-[#153f32] underline underline-offset-4"
+                >
+                  Reset Filter
+                </button>
+              </div>
+            )}
+
+            <div className="border-t border-[#e5e8e2] px-5 py-4 text-xs text-[#8a948d] sm:px-6">
+              Menampilkan {filteredDonations.length} dari {donations.length} transaksi contoh
+            </div>
+          </section>
+        </div>
+      </section>
+
+      {isModalOpen && selectedDonation && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-[#102f26]/60 p-3 backdrop-blur-sm sm:p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeDetail();
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="donation-modal-title"
+            aria-describedby="donation-modal-description"
+            className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-xl overflow-y-auto overscroll-contain rounded-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)]"
+          >
+            <div className="sticky top-0 z-10 flex items-start justify-between border-b border-[#e5e8e2] bg-white px-6 py-5 sm:px-8">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#b18d42]">
+                  Manajemen Donasi
+                </p>
+                <h2 id="donation-modal-title" className="mt-2 text-xl font-bold text-[#153f32]">
+                  Detail Transaksi
+                </h2>
+                <p id="donation-modal-description" className="mt-1 text-sm text-[#6b756f]">
+                  Informasi transaksi contoh dalam mode simulasi.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeDetail}
+                disabled={busy}
+                aria-label="Tutup dialog"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f2f4f0] text-[#6b756f] transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-6 p-6 sm:p-8">
+              <div className="rounded-2xl bg-[#f7f7f2] p-5">
+                <p className="text-sm font-medium text-[#6b756f]">Nominal Donasi</p>
+                <p className="mt-2 break-words text-2xl font-bold text-[#153f32] sm:text-3xl">
+                  {formatRupiah(selectedDonation.amount)}
+                </p>
+                <div className="mt-3">
+                  <StatusBadge status={selectedDonation.status} />
+                </div>
+              </div>
+
+              <dl className="space-y-4">
+                {[
+                  ["Nama Donatur", selectedDonation.donor],
+                  ["Email", selectedDonation.email],
+                  ["Nomor WhatsApp", selectedDonation.phone],
+                  ["Program", selectedDonation.program],
+                  ["Metode Pembayaran", selectedDonation.method],
+                  ["Tanggal Transaksi", formatDate(selectedDonation.date)],
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="flex flex-col gap-1 border-b border-[#edf0eb] pb-3 sm:flex-row sm:justify-between sm:gap-5"
+                  >
+                    <dt className="shrink-0 text-xs font-medium text-[#8a948d]">{label}</dt>
+                    <dd className="break-words text-sm font-semibold text-[#26332e] sm:text-right">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              <div className="rounded-2xl border border-[#e5e8e2] p-5">
+                <h3 className="text-sm font-bold text-[#153f32]">Bukti Pembayaran</h3>
+                {selectedDonation.method === "Transfer Manual" ? (
+                  <div className="mt-3 rounded-xl bg-[#f7f7f2] p-4">
+                    <p className="text-sm font-medium text-[#526157]">
+                      {selectedDonation.proof}
+                    </p>
+                    <p className="mt-2 text-xs leading-5 text-[#8a948d]">
+                      Bukti transfer belum terhubung dengan Supabase Storage.
+                      Tampilan bukti asli baru dapat dibuat setelah lokasi file
+                      dan struktur penyimpanannya dikonfirmasi.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mt-3 rounded-xl bg-[#edf2ed] p-4">
+                    <p className="text-sm font-semibold text-[#153f32]">
+                      Pembayaran melalui Midtrans
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-[#6b756f]">
+                      Data status Midtrans pada halaman ini hanya contoh.
+                      Verifikasi pembayaran sungguhan harus menggunakan
+                      konfirmasi backend/webhook yang tervalidasi.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col-reverse gap-3 border-t border-[#e5e8e2] pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <button
+                  type="button"
+                  onClick={() => handleDelete(selectedDonation.id)}
+                  disabled={busy}
+                  className={`${buttonClass} bg-red-50 text-red-600 hover:bg-red-100`}
+                >
+                  Hapus Data Contoh
+                </button>
+
+                {selectedDonation.method === "Transfer Manual" &&
+                  selectedDonation.status === "Menunggu" && (
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => updateStatus(selectedDonation.id, "Ditolak")}
+                        className={`${buttonClass} border border-red-200 text-red-600 hover:bg-red-50`}
+                      >
+                        Tolak
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => updateStatus(selectedDonation.id, "Berhasil")}
+                        className={`${buttonClass} bg-[#153f32] text-white hover:bg-[#102f26]`}
+                      >
+                        Verifikasi
+                      </button>
+                    </div>
+                  )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
