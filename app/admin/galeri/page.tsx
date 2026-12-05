@@ -26,6 +26,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import Cropper from "react-easy-crop";
 
 type GalleryItem = {
   id: string;
@@ -174,6 +175,55 @@ function getStoragePath(imageUrl: string): string | null {
   }
 }
 
+async function createCroppedImage(
+  imageSrc: string,
+  pixelCrop: { x: number; y: number; width: number; height: number },
+  originalFile: File
+): Promise<File> {
+  const imageElement = new Image();
+
+  await new Promise<void>((resolve, reject) => {
+    imageElement.onload = () => resolve();
+    imageElement.onerror = () => reject(new Error("Gambar tidak dapat dibaca untuk dipotong."));
+    imageElement.src = imageSrc;
+  });
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(pixelCrop.width);
+  canvas.height = Math.round(pixelCrop.height);
+
+  const context = canvas.getContext("2d");
+  if (!context) {
+    throw new Error("Browser tidak mendukung proses pemotongan gambar.");
+  }
+
+  context.drawImage(
+    imageElement,
+    pixelCrop.x,
+    pixelCrop.y,
+    pixelCrop.width,
+    pixelCrop.height,
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (result) => result ? resolve(result) : reject(new Error("Gagal menghasilkan gambar hasil crop.")),
+      "image/jpeg",
+      0.92
+    );
+  });
+
+  const baseName = originalFile.name.replace(/\.[^.]+$/, "") || "galeri";
+  return new File([blob], `${baseName}-crop.jpg`, {
+    type: "image/jpeg",
+    lastModified: Date.now(),
+  });
+}
+
 export default function AdminGalleryPage() {
   const pathname = usePathname();
 
@@ -203,6 +253,24 @@ export default function AdminGalleryPage() {
   const [image, setImage] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imageError, setImageError] = useState("");
+
+  // State untuk editor crop gambar.
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [cropSource, setCropSource] = useState("");
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [cropAspect, setCropAspect] = useState<number>(4 / 3);
+  const [originalAspect, setOriginalAspect] = useState<number>(4 / 3);
+  const [customAspectWidth, setCustomAspectWidth] = useState(5);
+  const [customAspectHeight, setCustomAspectHeight] = useState(4);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [applyingCrop, setApplyingCrop] = useState(false);
 
   const [search, setSearch] = useState("");
   const [filterCategory, setFilterCategory] =
@@ -376,8 +444,15 @@ export default function AdminGalleryPage() {
     if (imageRef.current.startsWith("blob:")) {
       URL.revokeObjectURL(imageRef.current);
     }
+    if (cropSource) {
+      URL.revokeObjectURL(cropSource);
+    }
 
     imageRef.current = "";
+    setCropSource("");
+    setCropFile(null);
+    setCropModalOpen(false);
+    setCroppedAreaPixels(null);
 
     setEditingId(null);
     setFormData(emptyForm);
@@ -389,7 +464,7 @@ export default function AdminGalleryPage() {
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
-  }, [saving]);
+  }, [saving, cropSource]);
 
   // Pengaturan aksesibilitas dan perilaku modal.
   useEffect(() => {
@@ -491,12 +566,17 @@ export default function AdminGalleryPage() {
 
   const resetForm = () => {
     revokePreview();
+    if (cropSource) URL.revokeObjectURL(cropSource);
 
     setEditingId(null);
     setFormData(emptyForm);
     setImage("");
     setSelectedFile(null);
     setImageError("");
+    setCropModalOpen(false);
+    setCropSource("");
+    setCropFile(null);
+    setCroppedAreaPixels(null);
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -536,40 +616,83 @@ export default function AdminGalleryPage() {
     event: ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.target.files?.[0];
-
-    if (!file) {
-      return;
-    }
+    if (!file) return;
 
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      setImageError(
-        "Format gambar yang didukung: JPG, PNG, WebP, dan AVIF."
-      );
-
+      setImageError("Format gambar yang didukung: JPG, PNG, WebP, dan AVIF.");
       event.target.value = "";
       return;
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      setImageError(
-        "Ukuran gambar maksimal 5 MB."
-      );
-
+      setImageError("Ukuran gambar maksimal 5 MB.");
       event.target.value = "";
       return;
     }
 
-    revokePreview();
+    const sourceUrl = URL.createObjectURL(file);
+    const probe = new Image();
+    probe.onload = () => {
+      const ratio = probe.naturalWidth / probe.naturalHeight;
+      if (Number.isFinite(ratio) && ratio > 0) {
+        setOriginalAspect(ratio);
+        setCropAspect(ratio);
+      }
+    };
+    probe.src = sourceUrl;
 
-    const previewUrl = URL.createObjectURL(file);
-
-    imageRef.current = previewUrl;
-
-    setSelectedFile(file);
-    setImage(previewUrl);
+    setCropSource(sourceUrl);
+    setCropFile(file);
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+    setCroppedAreaPixels(null);
+    setCropModalOpen(true);
     setImageError("");
-
     event.target.value = "";
+  };
+
+  const handleCropComplete = useCallback(
+    (_: unknown, croppedPixels: { x: number; y: number; width: number; height: number }) => {
+      setCroppedAreaPixels(croppedPixels);
+    },
+    []
+  );
+
+  const cancelCrop = () => {
+    if (cropSource) URL.revokeObjectURL(cropSource);
+    setCropSource("");
+    setCropFile(null);
+    setCroppedAreaPixels(null);
+    setCropModalOpen(false);
+  };
+
+  const applyCrop = async () => {
+    if (!cropSource || !cropFile || !croppedAreaPixels || applyingCrop) return;
+
+    setApplyingCrop(true);
+    try {
+      const croppedFile = await createCroppedImage(
+        cropSource,
+        croppedAreaPixels,
+        cropFile
+      );
+      revokePreview();
+      const previewUrl = URL.createObjectURL(croppedFile);
+      imageRef.current = previewUrl;
+      setSelectedFile(croppedFile);
+      setImage(previewUrl);
+      setImageError("");
+      URL.revokeObjectURL(cropSource);
+      setCropSource("");
+      setCropFile(null);
+      setCroppedAreaPixels(null);
+      setCropModalOpen(false);
+    } catch (error) {
+      setImageError(getErrorMessage(error));
+      cancelCrop();
+    } finally {
+      setApplyingCrop(false);
+    }
   };
 
   const removeImage = () => {
@@ -1678,6 +1801,135 @@ export default function AdminGalleryPage() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {cropModalOpen && cropSource && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#102f26]/80 p-3 backdrop-blur-sm sm:p-5">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="gallery-crop-title"
+            className="flex max-h-[95dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <header className="flex items-center justify-between gap-4 border-b border-[#e5e8e2] px-5 py-4 sm:px-7">
+              <div>
+                <h2 id="gallery-crop-title" className="font-bold text-[#153f32]">Sesuaikan Gambar</h2>
+                <p className="mt-1 text-xs text-[#6b756f]">Geser gambar dan atur zoom untuk menentukan area yang digunakan.</p>
+              </div>
+              <button type="button" onClick={cancelCrop} disabled={applyingCrop} aria-label="Batalkan crop" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f2f4f0] text-[#6b756f] hover:bg-red-50 hover:text-red-600 disabled:opacity-50">
+                <X size={18} />
+              </button>
+            </header>
+
+            <div className="relative min-h-[260px] flex-1 bg-[#18231e] sm:min-h-[380px]">
+              <Cropper
+                image={cropSource}
+                crop={crop}
+                zoom={zoom}
+                aspect={cropAspect}
+                onCropChange={setCrop}
+                onZoomChange={setZoom}
+                onCropComplete={handleCropComplete}
+                restrictPosition={false}
+                showGrid
+              />
+            </div>
+
+            <div className="space-y-4 border-t border-[#e5e8e2] px-5 py-4 sm:px-7">
+              <div>
+                <p className="mb-2 text-xs font-semibold text-[#526157]">Rasio gambar</p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { label: "Asli", value: originalAspect },
+                    { label: "1:1", value: 1 },
+                    { label: "4:5", value: 4 / 5 },
+                    { label: "3:4", value: 3 / 4 },
+                    { label: "9:16", value: 9 / 16 },
+                    { label: "4:3", value: 4 / 3 },
+                    { label: "3:2", value: 3 / 2 },
+                    { label: "16:9", value: 16 / 9 },
+                  ].map((ratio) => {
+                    const active = cropAspect === ratio.value;
+                    return (
+                      <button
+                        key={ratio.label}
+                        type="button"
+                        onClick={() => setCropAspect(ratio.value)}
+                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${active ? "border-[#153f32] bg-[#153f32] text-white" : "border-[#dce4dc] bg-white text-[#526157] hover:border-[#153f32]"}`}
+                      >
+                        {ratio.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-3">
+                  <p className="mb-2 text-xs font-semibold text-[#526157]">Rasio custom (lebar : tinggi)</p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      aria-label="Lebar rasio custom"
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={customAspectWidth}
+                      onChange={(event) => {
+                        const value = Math.max(1, Math.min(100, Number(event.target.value) || 1));
+                        setCustomAspectWidth(value);
+                        setCropAspect(value / customAspectHeight);
+                      }}
+                      className="w-20 rounded-lg border border-[#dce4dc] px-3 py-2 text-sm text-[#26332e] outline-none focus:border-[#153f32]"
+                    />
+                    <span className="text-sm text-[#8a948d]">:</span>
+                    <input
+                      aria-label="Tinggi rasio custom"
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={customAspectHeight}
+                      onChange={(event) => {
+                        const value = Math.max(1, Math.min(100, Number(event.target.value) || 1));
+                        setCustomAspectHeight(value);
+                        setCropAspect(customAspectWidth / value);
+                      }}
+                      className="w-20 rounded-lg border border-[#dce4dc] px-3 py-2 text-sm text-[#26332e] outline-none focus:border-[#153f32]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCropAspect(customAspectWidth / customAspectHeight)}
+                      className="rounded-lg bg-[#edf2ed] px-3 py-2 text-xs font-semibold text-[#153f32] hover:bg-[#dfe9df]"
+                    >
+                      Terapkan
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#526157]">
+                  <label htmlFor="gallery-crop-zoom">Zoom</label>
+                  <span>{zoom.toFixed(1)}x</span>
+                </div>
+                <input
+                  id="gallery-crop-zoom"
+                  type="range"
+                  min={1}
+                  max={3}
+                  step={0.1}
+                  value={zoom}
+                  onChange={(event) => setZoom(Number(event.target.value))}
+                  className="w-full accent-[#153f32]"
+                />
+              </div>
+
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button type="button" onClick={cancelCrop} disabled={applyingCrop} className={`${buttonClass} border border-[#e5e8e2] text-[#59665e] hover:bg-[#f7f7f2]`}>Batal</button>
+                <button type="button" onClick={() => void applyCrop()} disabled={applyingCrop || !croppedAreaPixels} className={`${buttonClass} bg-[#153f32] text-white hover:bg-[#102f26]`}>
+                  {applyingCrop && <LoaderCircle size={16} className="animate-spin" />}
+                  {applyingCrop ? "Memproses..." : "Terapkan Crop"}
+                </button>
+              </div>
+            </div>
+          </section>
         </div>
       )}
     </main>

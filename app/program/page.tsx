@@ -58,7 +58,6 @@ const pillars = [
 export default function ProgramPage() {
   return (
     <main className="flex-1">
-
       {/* HERO */}
       <section className="bg-[#153f32] py-24 text-white">
         <div className="container">
@@ -85,7 +84,6 @@ export default function ProgramPage() {
       {/* FOUR PILLARS */}
       <section className="bg-[#f7f7f2] py-24">
         <div className="container">
-
           <div className="mx-auto max-w-2xl text-center">
             <p className="mb-4 text-sm font-bold uppercase tracking-[3px] text-[#b18b3e]">
               Fokus Pengabdian
@@ -103,7 +101,6 @@ export default function ProgramPage() {
           </div>
 
           <PillarGrid pillars={pillars} />
-
         </div>
       </section>
 
@@ -125,7 +122,6 @@ export default function ProgramPage() {
           </p>
         </div>
       </section>
-
     </main>
   );
 }

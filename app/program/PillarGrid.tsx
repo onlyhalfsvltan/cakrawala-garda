@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 type Pillar = {
   number: string;
@@ -16,57 +16,98 @@ export default function PillarGrid({
   pillars: Pillar[];
 }) {
   const gridRef = useRef<HTMLDivElement | null>(null);
-  const [isMounted, setIsMounted] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      setIsMounted(true);
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, []);
 
   useEffect(() => {
     const grid = gridRef.current;
 
-    if (!grid || !isMounted) return;
+    if (!grid) return;
+
+    const cards = Array.from(
+      grid.querySelectorAll<HTMLElement>("[data-pillar-card]")
+    );
+
+    const showCards = () => {
+      cards.forEach((card, index) => {
+        if (
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          card.style.opacity = "1";
+          card.style.transform = "translateY(0)";
+          return;
+        }
+
+        if (typeof card.animate === "function") {
+          card.animate(
+            [
+              {
+                opacity: 0,
+                transform: "translateY(32px)",
+              },
+              {
+                opacity: 1,
+                transform: "translateY(0)",
+              },
+            ],
+            {
+              duration: 750,
+              delay: index * 180,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              fill: "forwards",
+            }
+          );
+        } else {
+          card.style.opacity = "1";
+          card.style.transform = "translateY(0)";
+        }
+      });
+    };
+
+    // Jika pengguna memilih mengurangi animasi.
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      showCards();
+      return;
+    }
+
+    // Fallback jika browser tidak mendukung IntersectionObserver.
+    if (!("IntersectionObserver" in window)) {
+      showCards();
+      return;
+    }
 
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true);
-          observer.unobserve(entry.target);
+      (entries) => {
+        const isIntersecting = entries.some(
+          (entry) => entry.isIntersecting
+        );
+
+        if (isIntersecting) {
+          showCards();
+          observer.disconnect();
         }
       },
       {
-        threshold: 0.05,
+        threshold: 0.01,
+        rootMargin: "0px",
       }
     );
 
     observer.observe(grid);
 
     return () => observer.disconnect();
-  }, [isMounted]);
+  }, []);
 
   return (
     <div
       ref={gridRef}
       className="mt-16 grid gap-7 md:grid-cols-2"
     >
-      {pillars.map((pillar, index) => (
+      {pillars.map((pillar) => (
         <article
           key={pillar.number}
-          style={{
-            transitionDelay: isVisible
-              ? `${index * 180}ms`
-              : "0ms",
-          }}
-          className={`group rounded-2xl border border-[#e5e8e2] bg-white p-8 transition-all duration-700 ease-out hover:-translate-y-1 hover:border-[#d8b76a] hover:shadow-xl sm:p-10 motion-reduce:transition-none ${
-            isVisible
-              ? "translate-y-0 opacity-100"
-              : "translate-y-10 opacity-0"
-          }`}
+          data-pillar-card
+          className="translate-y-8 rounded-2xl border border-[#e5e8e2] bg-white p-8 opacity-0 transition-colors duration-300 hover:-translate-y-1 hover:border-[#d8b76a] hover:shadow-xl sm:p-10 motion-reduce:translate-y-0 motion-reduce:opacity-100"
         >
           <div className="flex items-center justify-between">
             <span className="text-4xl font-bold text-[#d8b76a]">
