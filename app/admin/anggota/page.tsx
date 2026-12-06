@@ -27,6 +27,7 @@ import {
   Clock3,
   XCircle,
   LoaderCircle,
+  Trash2,
 } from "lucide-react";
 
 type MemberStatus = "pending" | "approved" | "rejected";
@@ -61,6 +62,17 @@ type UpdateApiResponse = {
   };
   message?: string;
   error?: string;
+};
+
+type DeleteApiResponse = {
+  message?: string;
+  error?: string;
+  warning?: string | null;
+  deletedMember?: {
+    id?: string;
+    userId?: string;
+    name?: string;
+  };
 };
 
 const menuGroups = [
@@ -228,6 +240,7 @@ export default function AdminAnggotaPage() {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -445,12 +458,12 @@ export default function AdminAnggotaPage() {
 
   // Menutup modal.
   const closeModal = useCallback(() => {
-    if (updating) return;
+    if (updating || deletingId) return;
 
     setIsModalOpen(false);
     setSelectedMember(null);
     setAdminNotes("");
-  }, [updating]);
+  }, [updating, deletingId]);
 
   // Menutup sidebar saat berpindah halaman.
   useEffect(() => {
@@ -465,7 +478,7 @@ export default function AdminAnggotaPage() {
     document.body.style.overflow = "hidden";
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !updating) {
+      if (event.key === "Escape" && !updating && !deletingId) {
         closeModal();
       }
     }
@@ -476,14 +489,14 @@ export default function AdminAnggotaPage() {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isModalOpen, updating, closeModal]);
+  }, [isModalOpen, updating, deletingId, closeModal]);
 
   // Memperbarui status dan catatan anggota di database.
   const updateStatus = async (
     member: Member,
     status: MemberStatus
   ) => {
-    if (updating) return;
+    if (updating || deletingId) return;
 
     const confirmationMessages: Record<MemberStatus, string> = {
       pending:
@@ -606,6 +619,93 @@ export default function AdminAnggotaPage() {
     } finally {
       setUpdating(false);
       setUpdatingId(null);
+    }
+  };
+
+  // Menghapus pendaftaran anggota yang ditolak.
+  const deleteMember = async (member: Member) => {
+    if (updating || deletingId) return;
+
+    // Validasi tambahan di sisi frontend.
+    // API juga melakukan validasi status rejected.
+    if (member.status !== "rejected") {
+      setErrorMessage(
+        "Hanya pendaftaran anggota berstatus Ditolak yang dapat dihapus."
+      );
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Apakah kamu yakin ingin menghapus data pendaftaran "${member.name}"?\n\nData pendaftaran dan file CV akan dihapus permanen. Akun pengguna dan profilnya tetap dipertahankan.\n\nTindakan ini tidak dapat dibatalkan.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(member.id);
+      setErrorMessage("");
+      setSuccessMessage("");
+
+      const response = await fetch("/api/admin/anggota", {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          id: member.id,
+        }),
+      });
+
+      let result: DeleteApiResponse;
+
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error("Respons server tidak dapat dibaca.");
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          result.error || "Gagal menghapus data anggota."
+        );
+      }
+
+      // Hapus anggota dari daftar secara langsung.
+      setMembers((current) =>
+        current.filter((item) => item.id !== member.id)
+      );
+
+      // Tutup modal jika penghapusan dilakukan dari halaman detail.
+      if (selectedMember?.id === member.id) {
+        setIsModalOpen(false);
+        setSelectedMember(null);
+        setAdminNotes("");
+      }
+
+      setSuccessMessage(
+        result.warning
+          ? `${result.message ?? "Data pendaftaran berhasil dihapus."} ${result.warning}`
+          : result.message || "Data pendaftaran anggota berhasil dihapus."
+      );
+
+      // Mencatat aktivitas penghapusan.
+      await recordAdminActivity(
+        "Menghapus data anggota ditolak",
+        `Menghapus data pendaftaran anggota "${member.name}" yang berstatus Ditolak.`
+      );
+    } catch (error) {
+      console.error("Delete anggota error:", error);
+
+      setErrorMessage(
+        getErrorMessage(
+          error,
+          "Terjadi kesalahan saat menghapus data anggota."
+        )
+      );
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -807,6 +907,17 @@ export default function AdminAnggotaPage() {
             </div>
           )}
 
+          {/* SUCCESS MESSAGE */}
+          {successMessage && !isModalOpen && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border border-green-200 bg-green-50 px-5 py-4 text-sm leading-6 text-green-700"
+            >
+              {successMessage}
+            </div>
+          )}
+
           {/* PAGE HEADER */}
           <section className="flex flex-col justify-between gap-5 rounded-2xl border border-[#e5e8e2] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-7">
             <div className="min-w-0">
@@ -916,7 +1027,7 @@ export default function AdminAnggotaPage() {
                   <button
                     type="button"
                     onClick={() => void fetchMembers()}
-                    disabled={loading}
+                    disabled={loading || Boolean(deletingId)}
                     className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#e5e8e2] bg-white px-4 py-3 text-sm font-semibold text-[#153f32] transition hover:bg-[#edf2ed] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32]"
                   >
                     <RefreshCw
@@ -1018,7 +1129,8 @@ export default function AdminAnggotaPage() {
                             <button
                               type="button"
                               onClick={() => openDetail(member)}
-                              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#edf2ed] px-4 py-2 text-xs font-semibold text-[#153f32] transition hover:bg-[#dfe9df] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32]"
+                              disabled={Boolean(deletingId)}
+                              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#edf2ed] px-4 py-2 text-xs font-semibold text-[#153f32] transition hover:bg-[#dfe9df] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32]"
                             >
                               Detail
                             </button>
@@ -1026,7 +1138,7 @@ export default function AdminAnggotaPage() {
                             {member.status === "pending" && (
                               <button
                                 type="button"
-                                disabled={Boolean(updatingId)}
+                                disabled={Boolean(updatingId) || Boolean(deletingId)}
                                 onClick={() =>
                                   void updateStatus(member, "approved")
                                 }
@@ -1035,6 +1147,27 @@ export default function AdminAnggotaPage() {
                                 {updatingId === member.id
                                   ? "Memproses..."
                                   : "Setujui"}
+                              </button>
+                            )}
+
+                            {member.status === "rejected" && (
+                              <button
+                                type="button"
+                                disabled={Boolean(updatingId) || Boolean(deletingId)}
+                                onClick={() => void deleteMember(member)}
+                                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                              >
+                                {deletingId === member.id ? (
+                                  <LoaderCircle
+                                    size={14}
+                                    className="animate-spin"
+                                  />
+                                ) : (
+                                  <Trash2 size={14} />
+                                )}
+                                {deletingId === member.id
+                                  ? "Menghapus..."
+                                  : "Hapus"}
                               </button>
                             )}
                           </div>
@@ -1113,7 +1246,7 @@ export default function AdminAnggotaPage() {
               <button
                 type="button"
                 onClick={closeModal}
-                disabled={updating}
+                disabled={updating || Boolean(deletingId)}
                 aria-label="Tutup detail anggota"
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f2f4f0] text-[#6b756f] transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32]"
               >
@@ -1252,7 +1385,7 @@ export default function AdminAnggotaPage() {
                   }
                   rows={3}
                   maxLength={2000}
-                  disabled={updating}
+                  disabled={updating || Boolean(deletingId)}
                   placeholder="Tambahkan catatan terkait pendaftaran anggota..."
                   className={`${inputClass} resize-y`}
                 />
@@ -1289,7 +1422,7 @@ export default function AdminAnggotaPage() {
                   <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
                     <button
                       type="button"
-                      disabled={updating}
+                      disabled={updating || Boolean(deletingId)}
                       onClick={() =>
                         void updateStatus(selectedMember, "rejected")
                       }
@@ -1301,7 +1434,7 @@ export default function AdminAnggotaPage() {
 
                     <button
                       type="button"
-                      disabled={updating}
+                      disabled={updating || Boolean(deletingId)}
                       onClick={() =>
                         void updateStatus(selectedMember, "approved")
                       }
@@ -1321,30 +1454,53 @@ export default function AdminAnggotaPage() {
                 )}
 
                 {selectedMember.status === "rejected" && (
-                  <button
-                    type="button"
-                    disabled={updating}
-                    onClick={() =>
-                      void updateStatus(selectedMember, "approved")
-                    }
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#153f32] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#102f26] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
-                  >
-                    {updating ? (
-                      <LoaderCircle
-                        size={16}
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <CheckCircle2 size={16} />
-                    )}
-                    Aktifkan Anggota
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={updating || Boolean(deletingId)}
+                      onClick={() =>
+                        void updateStatus(selectedMember, "approved")
+                      }
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#153f32] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#102f26] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
+                    >
+                      {updating ? (
+                        <LoaderCircle
+                          size={16}
+                          className="animate-spin"
+                        />
+                      ) : (
+                        <CheckCircle2 size={16} />
+                      )}
+                      Aktifkan Anggota
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={updating || Boolean(deletingId)}
+                      onClick={() =>
+                        void deleteMember(selectedMember)
+                      }
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                    >
+                      {deletingId === selectedMember.id ? (
+                        <LoaderCircle
+                          size={16}
+                          className="animate-spin"
+                        />
+                      ) : (
+                        <Trash2 size={16} />
+                      )}
+                      {deletingId === selectedMember.id
+                        ? "Menghapus Data..."
+                        : "Hapus Data Anggota"}
+                    </button>
+                  </>
                 )}
 
                 {selectedMember.status === "approved" && (
                   <button
                     type="button"
-                    disabled={updating}
+                    disabled={updating || Boolean(deletingId)}
                     onClick={() =>
                       void updateStatus(selectedMember, "pending")
                     }
@@ -1357,7 +1513,7 @@ export default function AdminAnggotaPage() {
 
                 <button
                   type="button"
-                  disabled={updating}
+                  disabled={updating || Boolean(deletingId)}
                   onClick={closeModal}
                   className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#e5e8e2] px-5 py-3 text-sm font-semibold text-[#526157] transition hover:bg-[#f7f7f2] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32]"
                 >

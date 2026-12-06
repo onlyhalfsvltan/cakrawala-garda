@@ -135,6 +135,14 @@ export default function AnggotaDaftarPage() {
     setCvFile(file);
   };
 
+  // Validasi persyaratan password
+  const passwordRequirements = {
+    minLength: formData.password.length >= 8,
+    uppercase: /[A-Z]/.test(formData.password),
+    number: /[0-9]/.test(formData.password),
+    symbol: /[^A-Za-z0-9]/.test(formData.password),
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
@@ -164,8 +172,35 @@ export default function AnggotaDaftarPage() {
       return;
     }
 
+    // Periksa minimal panjang password
     if (formData.password.length < 8) {
-      setErrorMessage("Password minimal harus 8 karakter.");
+      setErrorMessage(
+        "Password minimal harus 8 karakter."
+      );
+      return;
+    }
+
+    // Periksa minimal satu huruf besar
+    if (!/[A-Z]/.test(formData.password)) {
+      setErrorMessage(
+        "Password wajib memiliki minimal 1 huruf besar (A-Z)."
+      );
+      return;
+    }
+
+    // Periksa minimal satu angka
+    if (!/[0-9]/.test(formData.password)) {
+      setErrorMessage(
+        "Password wajib memiliki minimal 1 angka (0-9)."
+      );
+      return;
+    }
+
+    // Periksa minimal satu simbol
+    if (!/[^A-Za-z0-9]/.test(formData.password)) {
+      setErrorMessage(
+        "Password wajib memiliki minimal 1 simbol, seperti !, @, #, atau $."
+      );
       return;
     }
 
@@ -322,14 +357,14 @@ export default function AnggotaDaftarPage() {
 
           <div className="relative z-10">
             <div className="relative mx-auto mb-10 h-24 w-24">
-  <Image
-    src="/images/ycgi.png"
-    alt="Logo Yayasan Cakrawala Garda Indonesia"
-    fill
-    priority
-    className="object-contain"
-  />
-</div>
+              <Image
+                src="/images/ycgi.png"
+                alt="Logo Yayasan Cakrawala Garda Indonesia"
+                fill
+                priority
+                className="object-contain"
+              />
+            </div>
 
             <p className="mb-4 text-sm font-semibold uppercase tracking-[0.25em] text-[#D8B76A]">
               Bergabung Bersama Kami
@@ -401,13 +436,12 @@ export default function AnggotaDaftarPage() {
               <p className="mt-2 text-sm leading-6 text-green-700">
                 {successMessage}
               </p>
-
               <Link
-                href="/anggota/login"
-                className="mt-4 inline-flex rounded-lg bg-[#153F32] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#102F26]"
+              href="/anggota/login"
+              className="mt-4 inline-flex rounded-lg bg-[#153F32] px-5 py-2.5 text-sm font-semibold !text-white transition hover:bg-[#102F26] hover:!text-white"
               >
                 Ke Halaman Login
-              </Link>
+                </Link>
             </div>
           )}
 
@@ -594,6 +628,7 @@ export default function AnggotaDaftarPage() {
                 />
               </div>
 
+              {/* Password */}
               <div>
                 <label
                   htmlFor="password"
@@ -601,6 +636,7 @@ export default function AnggotaDaftarPage() {
                 >
                   Password *
                 </label>
+
                 <div className="relative">
                   <input
                     id="password"
@@ -614,6 +650,7 @@ export default function AnggotaDaftarPage() {
                     minLength={8}
                     required
                   />
+
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
@@ -622,8 +659,58 @@ export default function AnggotaDaftarPage() {
                     {showPassword ? "Sembunyikan" : "Lihat"}
                   </button>
                 </div>
+
+                {/* Informasi persyaratan password */}
+                <div className="mt-3 rounded-xl border border-gray-100 bg-[#F7F7F2] p-4">
+                  <p className="mb-3 text-xs font-semibold text-[#153F32]">
+                    Persyaratan Password:
+                  </p>
+
+                  <ul className="space-y-2 text-xs">
+                    <li
+                      className={
+                        passwordRequirements.minLength
+                          ? "text-green-700"
+                          : "text-gray-500"
+                      }
+                    >
+                      {passwordRequirements.minLength ? "✓" : "○"} Minimal 8 karakter
+                    </li>
+
+                    <li
+                      className={
+                        passwordRequirements.uppercase
+                          ? "text-green-700"
+                          : "text-gray-500"
+                      }
+                    >
+                      {passwordRequirements.uppercase ? "✓" : "○"} Minimal 1 huruf besar (A-Z)
+                    </li>
+
+                    <li
+                      className={
+                        passwordRequirements.number
+                          ? "text-green-700"
+                          : "text-gray-500"
+                      }
+                    >
+                      {passwordRequirements.number ? "✓" : "○"} Minimal 1 angka (0-9)
+                    </li>
+
+                    <li
+                      className={
+                        passwordRequirements.symbol
+                          ? "text-green-700"
+                          : "text-gray-500"
+                      }
+                    >
+                      {passwordRequirements.symbol ? "✓" : "○"} Minimal 1 simbol (!@#$%&*)
+                    </li>
+                  </ul>
+                </div>
               </div>
 
+              {/* Konfirmasi Password */}
               <div>
                 <label
                   htmlFor="confirmPassword"

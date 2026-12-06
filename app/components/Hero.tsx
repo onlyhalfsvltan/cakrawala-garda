@@ -26,7 +26,7 @@ const slides = [
       "Temukan berbagai agenda dan kegiatan sosial, pendidikan, pemberdayaan, serta aksi kemanusiaan bersama Cakrawala Garda.",
     button: "Lihat Agenda",
     href: "/agenda",
-    image: "/images/pegang-bendera.png",
+    image: "/images/pegangin-bendera.png",
     alt: "Dokumentasi kegiatan Yayasan Cakrawala Garda Indonesia",
   },
   {
@@ -37,7 +37,7 @@ const slides = [
       "Setiap dukungan menjadi bagian dari langkah nyata untuk membantu sesama dan menciptakan masa depan yang lebih baik.",
     button: "Donasi Sekarang",
     href: "/donasi",
-    image: "/images/uluran1.png",
+    image: "/images/uluran-tangan.png",
     alt: "Dokumentasi kegiatan sosial Yayasan Cakrawala Garda Indonesia",
   },
 ];
