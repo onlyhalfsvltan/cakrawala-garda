@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -10,6 +9,7 @@ import {
 } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   Plus,
@@ -34,6 +34,7 @@ import {
   ExternalLink,
   LoaderCircle,
   RefreshCw,
+  Bell,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -168,6 +169,7 @@ export default function AdminAgendaPage() {
   const pathname = usePathname();
 
   const previewObjectUrl = useRef<string | null>(null);
+  const notificationRef = useRef<HTMLDivElement | null>(null);
 
   const [agendas, setAgendas] = useState<Agenda[]>([]);
   const [loading, setLoading] = useState(true);
@@ -177,6 +179,9 @@ export default function AdminAgendaPage() {
 
   const [adminName, setAdminName] = useState("Administrator");
   const [adminRole, setAdminRole] = useState("Admin Yayasan");
+  const [adminAvatarUrl, setAdminAvatarUrl] = useState<string | null>(null);
+
+  const [notificationOpen, setNotificationOpen] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingAgenda, setEditingAgenda] = useState<Agenda | null>(null);
@@ -273,6 +278,7 @@ export default function AdminAgendaPage() {
     void loadAgendas();
   }, [loadAgendas]);
 
+  // Mengambil nama dan role administrator.
   useEffect(() => {
     let active = true;
 
@@ -314,6 +320,83 @@ export default function AdminAgendaPage() {
 
     return () => {
       active = false;
+    };
+  }, []);
+
+  // Mengambil foto profil administrator dari API profil.
+  useEffect(() => {
+    let active = true;
+
+    const getAdminProfile = async () => {
+      try {
+        const response = await fetch("/api/admin/profile", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error("Gagal mengambil profil administrator.");
+        }
+
+        const data = await response.json();
+
+        if (active) {
+          setAdminAvatarUrl(
+            typeof data.profile?.avatar_url === "string" &&
+              data.profile.avatar_url.trim()
+              ? data.profile.avatar_url.trim()
+              : null
+          );
+        }
+      } catch (error) {
+        console.error(
+          "Gagal mengambil foto profil administrator:",
+          error
+        );
+      }
+    };
+
+    void getAdminProfile();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Menutup dropdown notifikasi ketika pengguna mengklik di luar dropdown.
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        notificationRef.current &&
+        !notificationRef.current.contains(event.target as Node)
+      ) {
+        setNotificationOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleOutsideClick);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+    };
+  }, []);
+
+  // Menutup dropdown notifikasi menggunakan tombol Escape.
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setNotificationOpen(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
     };
   }, []);
 
@@ -833,11 +916,136 @@ export default function AdminAgendaPage() {
             </div>
 
             <div className="flex min-w-0 shrink-0 items-center gap-3">
+              {/* Notifikasi */}
+              <div className="relative" ref={notificationRef}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setNotificationOpen((previous) => !previous)
+                  }
+                  aria-label="Buka notifikasi agenda"
+                  aria-expanded={notificationOpen}
+                  aria-haspopup="true"
+                  className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[#e5e8e2] bg-white text-[#52645b] transition hover:bg-[#f3f6f1] hover:text-[#153f32] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b18d42]"
+                >
+                  <Bell size={19} />
+
+                  {draftCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#f7f7f2] bg-red-500 px-1 text-[10px] font-bold text-white">
+                      {draftCount > 99 ? "99+" : draftCount}
+                    </span>
+                  )}
+                </button>
+
+                {notificationOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="Ringkasan notifikasi agenda"
+                    className="absolute right-0 top-14 z-[70] w-[min(340px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#e8eae3] bg-white shadow-xl"
+                  >
+                    <div className="flex items-center justify-between border-b border-[#edf0e9] px-5 py-4">
+                      <div>
+                        <h3 className="text-sm font-bold text-[#153f32]">
+                          Notifikasi
+                        </h3>
+                        <p className="mt-1 text-xs text-[#89928b]">
+                          Ringkasan pengelolaan agenda
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setNotificationOpen(false)}
+                        aria-label="Tutup notifikasi"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#89928b] transition hover:bg-[#f2f3ed] hover:text-[#26332e]"
+                      >
+                        <X size={17} />
+                      </button>
+                    </div>
+
+                    <div className="space-y-3 p-4">
+                      <div className="flex items-center justify-between rounded-xl bg-amber-50 px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                            <EyeOff size={17} />
+                          </span>
+
+                          <div>
+                            <p className="text-sm font-semibold text-[#34433a]">
+                              Agenda Draft
+                            </p>
+                            <p className="text-xs text-[#89928b]">
+                              Belum dipublikasikan
+                            </p>
+                          </div>
+                        </div>
+
+                        <span className="text-lg font-bold tabular-nums text-amber-700">
+                          {draftCount}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between rounded-xl bg-green-50 px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-green-100 text-green-700">
+                            <Eye size={17} />
+                          </span>
+
+                          <div>
+                            <p className="text-sm font-semibold text-[#34433a]">
+                              Dipublikasikan
+                            </p>
+                            <p className="text-xs text-[#89928b]">
+                              Agenda tampil di website
+                            </p>
+                          </div>
+                        </div>
+
+                        <span className="text-lg font-bold tabular-nums text-green-700">
+                          {publishedCount}
+                        </span>
+                      </div>
+
+                      <div className="rounded-xl border border-[#edf0e9] px-4 py-3">
+                        <p className="text-xs leading-5 text-[#89928b]">
+                          Informasi ini merupakan ringkasan status agenda
+                          saat ini, bukan pemberitahuan aktivitas secara
+                          real-time.
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatusFilter("Draft");
+                          setNotificationOpen(false);
+                        }}
+                        className="flex min-h-10 w-full items-center justify-center rounded-xl bg-[#153f32] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#102f26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
+                      >
+                        Lihat Agenda Draft
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Foto Profil Administrator */}
               <div
                 aria-label={`Administrator ${adminName}`}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]"
+                className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]"
               >
-                {adminName.charAt(0)}
+                {adminAvatarUrl ? (
+                  <Image
+                    src={adminAvatarUrl}
+                    alt="Foto profil administrator"
+                    fill
+                    sizes="40px"
+                    className="object-cover"
+                    unoptimized
+                  />
+                ) : (
+                  adminName.charAt(0)
+                )}
               </div>
 
               <div className="hidden min-w-0 sm:block">

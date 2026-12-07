@@ -1,8 +1,10 @@
+
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import NotificationBell from "@/app/anggota/dashboard/NotificationBell";
 
 export const metadata = {
   title: "Profil Saya | Portal Anggota",
@@ -15,7 +17,7 @@ const menuItems = [
   { label: "Dashboard", href: "/anggota/dashboard", icon: "⌂" },
   { label: "Profil Saya", href: "/anggota/profil", icon: "♙" },
   { label: "Program Yayasan", href: "/program", icon: "▤" },
-  { label: "Kegiatan Yayasan", href: "/kegiatan", icon: "▣" },
+  { label: "Agenda Yayasan", href: "/agenda", icon: "▣" },
 ];
 
 function formatDate(date: string | null) {
@@ -67,7 +69,7 @@ export default async function MemberProfilePage() {
   const { data: application, error: applicationError } = await supabase
     .from("membership_applications")
     .select(
-      "status, education, institution, reason, cv_url, created_at"
+      "status, education, institution, reason, cv_url, ktp_url, created_at"
     )
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
@@ -95,13 +97,15 @@ export default async function MemberProfilePage() {
     console.error("Gagal mengambil profil anggota:", profileError);
   }
 
-  // Buat signed URL CV menggunakan Admin Client di server.
+  // Buat signed URL dokumen melalui Admin Client di server.
   let cvUrl: string | null = null;
+  let ktpUrl: string | null = null;
 
-  if (application.cv_url?.trim()) {
-    try {
-      const adminSupabase = createAdminClient();
+  try {
+    const adminSupabase = createAdminClient();
 
+    // Signed URL CV.
+    if (application.cv_url?.trim()) {
       const { data: signedUrlData, error: signedUrlError } =
         await adminSupabase.storage
           .from("member-cvs")
@@ -114,9 +118,23 @@ export default async function MemberProfilePage() {
       } else {
         cvUrl = signedUrlData?.signedUrl ?? null;
       }
-    } catch (error) {
-      console.error("Kesalahan akses CV:", error);
     }
+
+    // Signed URL KTP.
+    if (application.ktp_url?.trim()) {
+      const { data: signedUrlData, error: signedUrlError } =
+        await adminSupabase.storage
+          .from("member-ktps")
+          .createSignedUrl(application.ktp_url, 300);
+
+      if (signedUrlError) {
+        console.error("Gagal membuat URL KTP:", signedUrlError);
+      } else {
+        ktpUrl = signedUrlData?.signedUrl ?? null;
+      }
+    }
+  } catch (error) {
+    console.error("Kesalahan akses dokumen anggota:", error);
   }
 
   const name =
@@ -159,7 +177,7 @@ export default async function MemberProfilePage() {
                 aria-current={isActive ? "page" : undefined}
                 className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
                   isActive
-                    ? "bg-[#D8B76A] text-[#153F32]"
+                    ? "bg-[#D8B76A] text-[#153F32] shadow-sm"
                     : "text-white/70 hover:bg-white/10 hover:text-white"
                 }`}
               >
@@ -170,9 +188,10 @@ export default async function MemberProfilePage() {
           })}
         </nav>
 
+        {/* PROFILE & LOGOUT DESKTOP */}
         <div className="border-t border-white/10 p-5">
           <div className="mb-4 flex items-center gap-3 rounded-xl bg-white/5 p-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D8B76A] text-sm font-bold text-[#153F32]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D8B76A] text-sm font-bold">
               {profile?.avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -181,7 +200,7 @@ export default async function MemberProfilePage() {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                initial
+                <span className="!text-white">{initial}</span>
               )}
             </div>
 
@@ -209,7 +228,7 @@ export default async function MemberProfilePage() {
       {/* MAIN CONTENT */}
       <section className="min-w-0 flex-1">
         {/* TOPBAR */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-gray-200 bg-white/95 px-4 py-4 backdrop-blur sm:px-8">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#e8eae5] bg-white/95 px-4 py-4 backdrop-blur sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
             {/* HAMBURGER MENU MOBILE */}
             <details className="group relative lg:hidden">
@@ -222,19 +241,29 @@ export default async function MemberProfilePage() {
                 <span className="h-0.5 w-5 rounded-full bg-[#153F32] transition group-open:-translate-y-[7px] group-open:-rotate-45" />
               </summary>
 
-              {/* DROPDOWN MENU */}
-              <div className="absolute left-0 top-[calc(100%+14px)] z-50 w-[min(280px,calc(100vw-32px))] rounded-2xl border border-[#E8EAE5] bg-white p-3 shadow-xl">
-                <div className="border-b border-[#EEF0EB] px-3 pb-3 pt-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#B18D42]">
-                    MEMBER AREA
+              {/* MOBILE SIDEBAR */}
+              <div className="absolute left-0 top-[calc(100%+14px)] z-50 flex max-h-[calc(100dvh-90px)] w-[270px] flex-col overflow-y-auto rounded-2xl bg-[#153F32] text-white shadow-2xl">
+                <div className="border-b border-white/10 px-6 py-7">
+                  <p className="text-xs font-semibold tracking-[0.25em] text-[#D8B76A]">
+                    YAYASAN
                   </p>
 
-                  <p className="mt-1 truncate text-sm font-bold text-[#153F32]">
-                    {name}
+                  <h2 className="mt-2 text-lg font-bold leading-snug">
+                    CAKRAWALA GARDA INDONESIA
+                  </h2>
+
+                  <p className="mt-2 text-xs text-white/60">
+                    Member Portal
                   </p>
                 </div>
 
-                <nav className="mt-2 flex flex-col gap-1">
+                <div className="px-6 pb-2 pt-6">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">
+                    Menu Utama
+                  </p>
+                </div>
+
+                <nav className="flex flex-col gap-2 px-4 pb-5">
                   {menuItems.map((item) => {
                     const isActive = item.href === "/anggota/profil";
 
@@ -243,10 +272,10 @@ export default async function MemberProfilePage() {
                         key={item.href}
                         href={item.href}
                         aria-current={isActive ? "page" : undefined}
-                        className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${
+                        className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
                           isActive
-                            ? "bg-[#153F32] text-white"
-                            : "text-[#536159] hover:bg-[#F3F5F0] hover:text-[#153F32]"
+                            ? "bg-[#D8B76A] text-[#153F32] shadow-sm"
+                            : "text-white/70 hover:bg-white/10 hover:text-white"
                         }`}
                       >
                         <span className="text-lg">{item.icon}</span>
@@ -256,11 +285,36 @@ export default async function MemberProfilePage() {
                   })}
                 </nav>
 
-                <div className="mt-2 border-t border-[#EEF0EB] pt-2">
+                {/* MEMBER PROFILE MOBILE */}
+                <div className="mt-auto border-t border-white/10 p-5">
+                  <div className="mb-4 flex items-center gap-3 rounded-xl bg-white/5 p-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D8B76A] text-sm font-bold">
+                      {profile?.avatar_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={profile.avatar_url}
+                          alt="Foto profil anggota"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="!text-white">{initial}</span>
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-white">
+                        {name}
+                      </p>
+                      <p className="mt-1 text-[10px] text-white/50">
+                        Anggota Aktif
+                      </p>
+                    </div>
+                  </div>
+
                   <form action="/anggota/logout" method="POST">
                     <button
                       type="submit"
-                      className="w-full rounded-xl px-3 py-3 text-left text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                      className="w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white"
                     >
                       ↪ Keluar dari Akun
                     </button>
@@ -271,7 +325,7 @@ export default async function MemberProfilePage() {
 
             <div className="min-w-0">
               <p className="truncate text-xs text-[#8A938E]">
-                Portal Anggota
+                Yayasan Cakrawala Garda Indonesia
               </p>
 
               <h2 className="mt-1 text-lg font-bold text-[#26332E]">
@@ -280,22 +334,25 @@ export default async function MemberProfilePage() {
             </div>
           </div>
 
-          {/* MEMBER PROFILE */}
+          {/* NOTIFICATION & MEMBER PROFILE */}
           <div className="flex shrink-0 items-center gap-3">
+            <NotificationBell />
+
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold text-[#26332E]">
                 {name}
               </p>
 
-              <p className="text-xs text-[#6B756F]">
+              <p className="mt-1 text-xs text-[#6B756F]">
                 Anggota Aktif
               </p>
             </div>
 
+            {/* HEADER PROFILE AVATAR */}
             <Link
               href="/anggota/profil"
               aria-label="Buka profil saya"
-              className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 border-[#D8B76A] bg-[#153F32] text-lg font-bold text-white"
+              className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#D8B76A] bg-[#153F32] text-lg font-bold transition hover:scale-105"
             >
               {profile?.avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -305,7 +362,7 @@ export default async function MemberProfilePage() {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                initial
+                <span className="!text-white">{initial}</span>
               )}
             </Link>
           </div>
@@ -314,24 +371,24 @@ export default async function MemberProfilePage() {
         <div className="mx-auto max-w-7xl space-y-7 px-5 py-8 sm:px-8">
           {/* PAGE HEADER */}
           <div>
-            <p className="text-sm font-semibold uppercase tracking-widest text-[#b18d42]">
-              Area Anggota
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#B18D42]">
+              AREA ANGGOTA
             </p>
 
-            <h1 className="mt-2 text-3xl font-bold text-[#153f32]">
+            <h1 className="mt-2 text-3xl font-bold text-[#153F32]">
               Profil Saya
             </h1>
 
-            <p className="mt-2 text-sm leading-7 text-[#6b756f]">
+            <p className="mt-2 text-sm leading-7 text-[#6B756F]">
               Informasi identitas dan data pendaftaran sebagai anggota
               Yayasan Cakrawala Garda Indonesia.
             </p>
           </div>
 
           {/* PROFILE CARD */}
-          <div className="rounded-2xl border border-[#e5e8e2] bg-white p-6 shadow-sm sm:p-8">
-            <div className="flex flex-col gap-5 border-b border-[#e5e8e2] pb-6 sm:flex-row sm:items-center">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#153f32] text-3xl font-bold text-white">
+          <div className="rounded-2xl border border-[#E8EAE5] bg-white p-6 shadow-sm sm:p-8">
+            <div className="flex flex-col gap-5 border-b border-[#E8EAE5] pb-6 sm:flex-row sm:items-center">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#153F32] text-3xl font-bold">
                 {profile?.avatar_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -340,16 +397,16 @@ export default async function MemberProfilePage() {
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  initial
+                  <span className="!text-white">{initial}</span>
                 )}
               </div>
 
               <div className="flex-1">
-                <h2 className="text-xl font-bold text-[#153f32]">
+                <h2 className="text-xl font-bold text-[#153F32]">
                   {name}
                 </h2>
 
-                <p className="mt-1 text-sm text-[#6b756f]">
+                <p className="mt-1 text-sm text-[#6B756F]">
                   {user.email || "Email tidak tersedia"}
                 </p>
 
@@ -360,7 +417,7 @@ export default async function MemberProfilePage() {
 
               <Link
                 href="/anggota/profil/edit"
-                className="inline-flex items-center justify-center rounded-lg bg-[#153f32] px-5 py-3 text-sm font-semibold !text-white transition hover:bg-[#102f26]"
+                className="inline-flex items-center justify-center rounded-lg bg-[#153F32] px-5 py-3 text-sm font-semibold !text-white transition hover:bg-[#102F26]"
               >
                 Edit Profil
               </Link>
@@ -369,11 +426,11 @@ export default async function MemberProfilePage() {
             {/* INFORMASI PRIBADI */}
             <div className="pt-7">
               <div className="mb-3">
-                <h3 className="font-bold text-[#153f32]">
+                <h3 className="font-bold text-[#153F32]">
                   Informasi Pribadi
                 </h3>
 
-                <p className="mt-1 text-sm text-[#6b756f]">
+                <p className="mt-1 text-sm text-[#6B756F]">
                   Informasi dasar mengenai identitas anggota.
                 </p>
               </div>
@@ -415,13 +472,13 @@ export default async function MemberProfilePage() {
           </div>
 
           {/* INFORMASI PENDAFTARAN */}
-          <div className="rounded-2xl border border-[#e5e8e2] bg-white p-6 shadow-sm sm:p-8">
-            <div className="mb-5 border-b border-[#e5e8e2] pb-5">
-              <h3 className="font-bold text-[#153f32]">
+          <div className="rounded-2xl border border-[#E8EAE5] bg-white p-6 shadow-sm sm:p-8">
+            <div className="mb-5 border-b border-[#E8EAE5] pb-5">
+              <h3 className="font-bold text-[#153F32]">
                 Informasi Pendaftaran Anggota
               </h3>
 
-              <p className="mt-1 text-sm leading-6 text-[#6b756f]">
+              <p className="mt-1 text-sm leading-6 text-[#6B756F]">
                 Data yang kamu berikan ketika mengajukan pendaftaran
                 keanggotaan Yayasan Cakrawala Garda Indonesia.
               </p>
@@ -447,14 +504,14 @@ export default async function MemberProfilePage() {
             </div>
 
             {/* CV */}
-            <div className="mt-5 rounded-xl border border-[#e5e8e2] bg-[#f7f7f2] p-5">
+            <div className="mt-5 rounded-xl border border-[#E8EAE5] bg-[#F7F7F2] p-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-xs font-medium text-[#8a938d]">
+                  <p className="text-xs font-medium text-[#8A938D]">
                     Curriculum Vitae (CV)
                   </p>
 
-                  <p className="mt-2 text-sm font-semibold text-[#26332e]">
+                  <p className="mt-2 text-sm font-semibold text-[#26332E]">
                     {application.cv_url
                       ? cvUrl
                         ? "CV berhasil tersedia"
@@ -462,7 +519,7 @@ export default async function MemberProfilePage() {
                       : "Tidak ada CV yang diunggah"}
                   </p>
 
-                  <p className="mt-1 text-xs text-[#8a938d]">
+                  <p className="mt-1 text-xs text-[#8A938D]">
                     Dokumen CV yang disertakan ketika mendaftar.
                   </p>
                 </div>
@@ -472,7 +529,7 @@ export default async function MemberProfilePage() {
                     href={cvUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex shrink-0 items-center justify-center rounded-lg bg-[#153f32] px-5 py-3 text-sm font-semibold !text-white transition hover:bg-[#102f26]"
+                    className="inline-flex shrink-0 items-center justify-center rounded-lg bg-[#153F32] px-5 py-3 text-sm font-semibold !text-white transition hover:bg-[#102F26]"
                   >
                     Lihat / Unduh CV
                   </a>
@@ -480,7 +537,46 @@ export default async function MemberProfilePage() {
               </div>
             </div>
 
-            <p className="mt-5 text-xs leading-6 text-[#8a938d]">
+            {/* KTP */}
+            <div className="mt-4 rounded-xl border border-[#E8EAE5] bg-[#F7F7F2] p-5">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-medium text-[#8A938D]">
+                    Kartu Tanda Penduduk (KTP)
+                  </p>
+
+                  <p className="mt-2 text-sm font-semibold text-[#26332E]">
+                    {application.ktp_url
+                      ? ktpUrl
+                        ? "Dokumen KTP berhasil tersedia"
+                        : "KTP terdaftar, tetapi belum dapat diakses"
+                      : "Tidak ada KTP yang diunggah"}
+                  </p>
+
+                  <p className="mt-1 text-xs text-[#8A938D]">
+                    Dokumen identitas yang disertakan ketika mendaftar.
+                  </p>
+                </div>
+
+                {ktpUrl && (
+                  <a
+                    href={ktpUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center justify-center rounded-lg bg-[#153F32] px-5 py-3 text-sm font-semibold !text-white transition hover:bg-[#102F26]"
+                  >
+                    Lihat KTP
+                  </a>
+                )}
+              </div>
+
+              <p className="mt-4 border-t border-[#E5E8E2] pt-3 text-xs leading-5 text-[#8A938D]">
+                Dokumen KTP bersifat pribadi dan hanya dapat diakses
+                melalui tautan sementara yang dibuat secara aman.
+              </p>
+            </div>
+
+            <p className="mt-5 text-xs leading-6 text-[#8A938D]">
               Informasi pendaftaran merupakan data yang disimpan saat
               pengajuan keanggotaan. Untuk perubahan data pribadi,
               gunakan tombol Edit Profil.
@@ -488,21 +584,21 @@ export default async function MemberProfilePage() {
           </div>
 
           {/* SECURITY CARD */}
-          <div className="rounded-2xl border border-[#e5e8e2] bg-white p-6 shadow-sm sm:p-8">
-            <h3 className="font-bold text-[#153f32]">
+          <div className="rounded-2xl border border-[#E8EAE5] bg-white p-6 shadow-sm sm:p-8">
+            <h3 className="font-bold text-[#153F32]">
               Keamanan Akun
             </h3>
 
-            <p className="mt-2 text-sm leading-7 text-[#6b756f]">
-              Informasi akun anggota dilindungi melalui sistem autentikasi
-              Yayasan Cakrawala Garda Indonesia.
+            <p className="mt-2 text-sm leading-7 text-[#6B756F]">
+              Lindungi akun anggota dengan memperbarui password secara berkala.
+              Kamu dapat mengubah password akun melalui halaman keamanan akun.
             </p>
 
             <Link
-              href="/anggota/profil/edit"
-              className="mt-5 inline-flex rounded-lg border border-[#153f32] px-5 py-3 text-sm font-semibold text-[#153f32] transition hover:bg-[#153f32] hover:text-white"
+              href="/anggota/profil/keamanan"
+              className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#153F32] px-5 py-3 text-sm font-semibold !text-white transition hover:bg-[#102F26]"
             >
-              Kelola Informasi Profil
+              Ubah Password
             </Link>
           </div>
 

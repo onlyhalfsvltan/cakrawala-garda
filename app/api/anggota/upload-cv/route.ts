@@ -2,61 +2,147 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
+function validatePdf(file: File): boolean {
+  return (
+    file.type === "application/pdf" &&
+    file.name.toLowerCase().endsWith(".pdf")
+  );
+}
+
+async function validateKtp(file: File): Promise<boolean> {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+
+  const allowedTypes: Record<string, string> = {
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    pdf: "application/pdf",
+  };
+
+  if (!extension || allowedTypes[extension] !== file.type) {
+    return false;
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+
+  if (file.type === "application/pdf") {
+    return new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-";
+  }
+
+  if (file.type === "image/jpeg") {
+    return (
+      bytes[0] === 0xff &&
+      bytes[1] === 0xd8 &&
+      bytes[2] === 0xff
+    );
+  }
+
+  if (file.type === "image/png") {
+    return (
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a
+    );
+  }
+
+  return false;
+}
+
 export async function POST(request: NextRequest) {
+  let uploadedCvPath: string | null = null;
+
   try {
     const formData = await request.formData();
-    const file = formData.get("cv");
 
-    if (!(file instanceof File)) {
+    const cv = formData.get("cv");
+    const ktp = formData.get("ktp");
+
+    if (!(cv instanceof File)) {
       return NextResponse.json(
         { error: "File CV wajib diunggah." },
         { status: 400 }
       );
     }
 
-    if (file.size === 0 || file.size > MAX_FILE_SIZE) {
+    if (!(ktp instanceof File)) {
+      return NextResponse.json(
+        { error: "Foto atau scan KTP wajib diunggah." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      cv.size === 0 ||
+      cv.size > MAX_FILE_SIZE
+    ) {
       return NextResponse.json(
         { error: "Ukuran CV harus lebih dari 0 dan maksimal 5 MB." },
         { status: 400 }
       );
     }
 
-    if (
-      file.type !== "application/pdf" ||
-      !file.name.toLowerCase().endsWith(".pdf")
-    ) {
+    if (!validatePdf(cv)) {
       return NextResponse.json(
         { error: "CV harus menggunakan format PDF." },
         { status: 400 }
       );
     }
 
-    const fileBytes = new Uint8Array(await file.arrayBuffer());
-    const signature = new TextDecoder().decode(fileBytes.slice(0, 5));
+    const cvBytes = new Uint8Array(await cv.arrayBuffer());
+    const cvSignature = new TextDecoder().decode(
+      cvBytes.slice(0, 5)
+    );
 
-    if (signature !== "%PDF-") {
+    if (cvSignature !== "%PDF-") {
       return NextResponse.json(
-        { error: "File yang diunggah bukan dokumen PDF yang valid." },
+        { error: "File CV bukan dokumen PDF yang valid." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      ktp.size === 0 ||
+      ktp.size > MAX_FILE_SIZE
+    ) {
+      return NextResponse.json(
+        { error: "Ukuran KTP harus lebih dari 0 dan maksimal 5 MB." },
+        { status: 400 }
+      );
+    }
+
+    if (!(await validateKtp(ktp))) {
+      return NextResponse.json(
+        {
+          error:
+            "KTP harus berupa JPG, JPEG, PNG, atau PDF yang valid.",
+        },
         { status: 400 }
       );
     }
 
     const supabase = createAdminClient();
-    const filePath = `pending/${crypto.randomUUID()}.pdf`;
 
-    const { error: uploadError } = await supabase.storage
+    const cvPath = `pending/${crypto.randomUUID()}.pdf`;
+    const ktpExtension = ktp.name.split(".").pop()!.toLowerCase();
+    const ktpPath = `pending/${crypto.randomUUID()}.${ktpExtension}`;
+
+    const cvUpload = await supabase.storage
       .from("member-cvs")
-      .upload(filePath, fileBytes, {
+      .upload(cvPath, cvBytes, {
         contentType: "application/pdf",
         cacheControl: "3600",
         upsert: false,
       });
 
-    if (uploadError) {
-      console.error("CV upload error:", uploadError);
+    if (cvUpload.error) {
+      console.error("CV upload error:", cvUpload.error);
 
       return NextResponse.json(
         { error: "Gagal menyimpan CV. Silakan coba kembali." },
@@ -64,15 +150,52 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    uploadedCvPath = cvPath;
+
+    const ktpBytes = new Uint8Array(await ktp.arrayBuffer());
+
+    const ktpUpload = await supabase.storage
+      .from("member-ktps")
+      .upload(ktpPath, ktpBytes, {
+        contentType: ktp.type,
+        cacheControl: "3600",
+        upsert: false,
+      });
+
+    if (ktpUpload.error) {
+      console.error("KTP upload error:", ktpUpload.error);
+
+      // Hapus CV jika upload KTP gagal.
+      await supabase.storage
+        .from("member-cvs")
+        .remove([cvPath]);
+
+      uploadedCvPath = null;
+
+      return NextResponse.json(
+        { error: "Gagal menyimpan KTP. Silakan coba kembali." },
+        { status: 500 }
+      );
+    }
+
     return NextResponse.json({
       success: true,
-      cvPath: filePath,
+      cvPath,
+      ktpPath,
     });
   } catch (error) {
-    console.error("Upload CV API error:", error);
+    console.error("Upload dokumen anggota error:", error);
+
+    if (uploadedCvPath) {
+      const supabase = createAdminClient();
+
+      await supabase.storage
+        .from("member-cvs")
+        .remove([uploadedCvPath]);
+    }
 
     return NextResponse.json(
-      { error: "Terjadi kesalahan saat mengunggah CV." },
+      { error: "Terjadi kesalahan saat mengunggah dokumen." },
       { status: 500 }
     );
   }

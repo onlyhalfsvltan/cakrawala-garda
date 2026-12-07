@@ -60,7 +60,7 @@ export default async function AnggotaDashboardPage() {
   // 2. Ambil data pendaftaran keanggotaan.
   const { data: application, error: applicationError } = await supabase
     .from("membership_applications")
-    .select("status, full_name, created_at")
+    .select("status, full_name, created_at, approved_at")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -151,11 +151,21 @@ export default async function AnggotaDashboardPage() {
 
   const initial = memberName.trim().charAt(0).toUpperCase() || "A";
 
+  // 7. Format tanggal pendaftaran.
   const membershipDate = new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
     month: "long",
     year: "numeric",
   }).format(new Date(application.created_at));
+
+  // 8. Format tanggal persetujuan administrator.
+  const approvalDate = application.approved_at
+    ? new Intl.DateTimeFormat("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(new Date(application.approved_at))
+    : null;
 
   return (
     <main className="min-h-screen bg-[#F7F7F2] lg:flex">
@@ -205,7 +215,7 @@ export default async function AnggotaDashboardPage() {
 
         <div className="border-t border-white/10 p-5">
           <div className="mb-4 flex items-center gap-3 rounded-xl bg-white/5 p-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D8B76A] text-sm font-bold text-[#153F32]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D8B76A] text-sm font-bold text-white">
               {profile?.avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -245,103 +255,102 @@ export default async function AnggotaDashboardPage() {
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#e8eae5] bg-white/95 px-4 py-4 backdrop-blur sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
             {/* HAMBURGER MENU MOBILE */}
-            
-{/* HAMBURGER MENU MOBILE */}
-<details className="group relative lg:hidden">
-  <summary
-  aria-label="Buka menu navigasi"
-  className="flex h-10 w-10 cursor-pointer list-none flex-col items-center justify-center gap-[5px] rounded-xl border border-[#E8EAE5] bg-white transition hover:bg-[#F7F7F2] [&::-webkit-details-marker]:hidden"
-  >
-    <span className="h-0.5 w-5 rounded-full bg-[#153F32] transition group-open:translate-y-[7px] group-open:rotate-45" />
-    <span className="h-0.5 w-5 rounded-full bg-[#153F32] transition group-open:opacity-0" />
-    <span className="h-0.5 w-5 rounded-full bg-[#153F32] transition group-open:-translate-y-[7px] group-open:-rotate-45" />
-    </summary>
+            <details className="group relative lg:hidden">
+              <summary
+                aria-label="Buka menu navigasi"
+                className="flex h-10 w-10 cursor-pointer list-none flex-col items-center justify-center gap-[5px] rounded-xl border border-[#E8EAE5] bg-white transition hover:bg-[#F7F7F2] [&::-webkit-details-marker]:hidden"
+              >
+                <span className="h-0.5 w-5 rounded-full bg-[#153F32] transition group-open:translate-y-[7px] group-open:rotate-45" />
+                <span className="h-0.5 w-5 rounded-full bg-[#153F32] transition group-open:opacity-0" />
+                <span className="h-0.5 w-5 rounded-full bg-[#153F32] transition group-open:-translate-y-[7px] group-open:-rotate-45" />
+              </summary>
 
-  {/* MOBILE SIDEBAR */}
-  <div className="absolute left-0 top-[calc(100%+14px)] z-50 flex max-h-[calc(100dvh-90px)] w-[270px] flex-col overflow-y-auto rounded-2xl bg-[#153F32] text-white shadow-2xl">
+              {/* MOBILE SIDEBAR */}
+              <div className="absolute left-0 top-[calc(100%+14px)] z-50 flex max-h-[calc(100dvh-90px)] w-[270px] flex-col overflow-y-auto rounded-2xl bg-[#153F32] text-white shadow-2xl">
+                {/* HEADER */}
+                <div className="border-b border-white/10 px-6 py-7">
+                  <p className="text-xs font-semibold tracking-[0.25em] text-[#D8B76A]">
+                    YAYASAN
+                  </p>
 
-    {/* HEADER */}
-    <div className="border-b border-white/10 px-6 py-7">
-    <p className="text-xs font-semibold tracking-[0.25em] text-[#D8B76A]">
-      YAYASAN
-      </p>
+                  <h2 className="mt-2 text-lg font-bold leading-snug">
+                    CAKRAWALA GARDA INDONESIA
+                  </h2>
 
-<h2 className="mt-2 text-lg font-bold leading-snug">
-  CAKRAWALA GARDA INDONESIA
-  </h2>
-  <p className="mt-2 text-xs text-white/60">
-  Member Portal
-  </p>
-  </div>
+                  <p className="mt-2 text-xs text-white/60">
+                    Member Portal
+                  </p>
+                </div>
 
-    {/* MENU LABEL */}
-    <div className="px-6 pb-2 pt-6">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">
-        Menu Utama
-      </p>
-    </div>
+                {/* MENU LABEL */}
+                <div className="px-6 pb-2 pt-6">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">
+                    Menu Utama
+                  </p>
+                </div>
 
-    {/* NAVIGATION */}
-    <nav className="flex flex-col gap-2 px-4 pb-5">
-      {menuItems.map((item) => {
-        const isActive = item.href === "/anggota/dashboard";
+                {/* NAVIGATION */}
+                <nav className="flex flex-col gap-2 px-4 pb-5">
+                  {menuItems.map((item) => {
+                    const isActive =
+                      item.href === "/anggota/dashboard";
 
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={isActive ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
-              isActive
-                ? "bg-[#D8B76A] text-[#153F32] shadow-sm"
-                : "text-white/70 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <span className="text-lg">{item.icon}</span>
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
+                          isActive
+                            ? "bg-[#D8B76A] text-[#153F32] shadow-sm"
+                            : "text-white/70 hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        <span className="text-lg">{item.icon}</span>
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </nav>
 
-    {/* MEMBER PROFILE */}
-    <div className="mt-auto border-t border-white/10 p-5">
-      <div className="mb-4 flex items-center gap-3 rounded-xl bg-white/5 p-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D8B76A] text-sm font-bold text-[#153F32]">
-          {profile?.avatar_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={profile.avatar_url}
-              alt="Foto profil anggota"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            initial
-          )}
-        </div>
+                {/* MEMBER PROFILE */}
+                <div className="mt-auto border-t border-white/10 p-5">
+                  <div className="mb-4 flex items-center gap-3 rounded-xl bg-white/5 p-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D8B76A] text-sm font-bold text-white">
+                      {profile?.avatar_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={profile.avatar_url}
+                          alt="Foto profil anggota"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        initial
+                      )}
+                    </div>
 
-        <div className="min-w-0">
-          <p className="truncate text-xs font-semibold text-white">
-            {memberName}
-          </p>
-          <p className="mt-1 text-[10px] text-white/50">
-            Anggota Aktif
-          </p>
-        </div>
-      </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-white">
+                        {memberName}
+                      </p>
+                      <p className="mt-1 text-[10px] text-white/50">
+                        Anggota Aktif
+                      </p>
+                    </div>
+                  </div>
 
-      {/* LOGOUT */}
-      <form action="/anggota/logout" method="POST">
-        <button
-          type="submit"
-          className="w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white"
-        >
-          ↪ Keluar dari Akun
-        </button>
-      </form>
-    </div>
-  </div>
-</details>
+                  {/* LOGOUT */}
+                  <form action="/anggota/logout" method="POST">
+                    <button
+                      type="submit"
+                      className="w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white"
+                    >
+                      ↪ Keluar dari Akun
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </details>
 
             <div className="min-w-0">
               <p className="truncate text-xs text-[#8A938E]">
@@ -368,6 +377,7 @@ export default async function AnggotaDashboardPage() {
               </p>
             </div>
 
+            {/* INISIAL HEADER BERWARNA PUTIH */}
             <Link
               href="/anggota/profil"
               aria-label="Buka profil saya"
@@ -441,9 +451,10 @@ export default async function AnggotaDashboardPage() {
                   <span className="ml-2">→</span>
                 </Link>
 
+                {/* TULISAN JELAJAHI AGENDA PUTIH */}
                 <Link
                   href="/agenda"
-                  className="inline-flex items-center justify-center rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                  className="inline-flex items-center justify-center rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold !text-white transition hover:bg-white/10"
                 >
                   Jelajahi Agenda
                 </Link>
@@ -465,8 +476,10 @@ export default async function AnggotaDashboardPage() {
                     Anggota Aktif
                   </h3>
 
-                  <p className="mt-2 text-sm text-[#7A847E]">
-                    Pendaftaran Anda telah disetujui administrator.
+                  <p className="mt-2 text-sm leading-6 text-[#7A847E]">
+                    {approvalDate
+                      ? `Pendaftaran Anda telah disetujui administrator sejak ${approvalDate}.`
+                      : "Pendaftaran Anda telah disetujui administrator. Tanggal persetujuan belum tercatat."}
                   </p>
                 </div>
 
@@ -536,7 +549,7 @@ export default async function AnggotaDashboardPage() {
 
               <Link
                 href="/agenda"
-                className="mt-5 inline-flex items-center text-xs font-semibold text-[#153F32] transition hover:text-[#B18D42]"
+                className="mt-5 inline-flex items-center rounded-lg bg-[#153F32] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#102F26]"
               >
                 Jelajahi agenda lainnya
                 <span className="ml-2">→</span>

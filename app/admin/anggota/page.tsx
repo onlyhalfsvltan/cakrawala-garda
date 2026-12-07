@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import Link from "next/link";
@@ -28,6 +29,7 @@ import {
   XCircle,
   LoaderCircle,
   Trash2,
+  Download,
 } from "lucide-react";
 
 type MemberStatus = "pending" | "approved" | "rejected";
@@ -43,6 +45,7 @@ type Member = {
   education: string;
   institution: string;
   cvUrl: string | null;
+  ktpUrl: string | null;
   status: MemberStatus;
   adminNotes: string | null;
   reviewedAt: string | null;
@@ -177,6 +180,10 @@ function normalizeMember(value: unknown): Member | null {
       typeof item.cvUrl === "string" && item.cvUrl.trim()
         ? item.cvUrl
         : null,
+    ktpUrl:
+      typeof item.ktpUrl === "string" && item.ktpUrl.trim()
+        ? item.ktpUrl
+        : null,
     status: item.status,
     adminNotes:
       typeof item.adminNotes === "string"
@@ -247,10 +254,15 @@ export default function AdminAnggotaPage() {
 
   const [adminName, setAdminName] = useState("Administrator");
   const [adminRole, setAdminRole] = useState("Admin Yayasan");
+  const [adminAvatarUrl, setAdminAvatarUrl] = useState<string | null>(
+    null
+  );
   const [adminInfoLoading, setAdminInfoLoading] = useState(true);
 
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const notificationRef = useRef<HTMLDivElement | null>(null);
+
   // Mencatat aktivitas administrator ke audit log.
-  // Kegagalan pencatatan tidak akan menggagalkan proses utama.
   const recordAdminActivity = useCallback(
     async (action: string, description: string) => {
       try {
@@ -338,6 +350,70 @@ export default function AdminAnggotaPage() {
 
     return () => {
       active = false;
+    };
+  }, []);
+
+  // Mengambil foto profil administrator.
+  useEffect(() => {
+    let active = true;
+
+    async function getAdminProfile() {
+      try {
+        const response = await fetch("/api/admin/profile", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error(
+            "Foto profil administrator tidak dapat dimuat."
+          );
+        }
+
+        const data = await response.json();
+
+        if (active) {
+          setAdminAvatarUrl(
+            typeof data.profile?.avatar_url === "string" &&
+              data.profile.avatar_url.trim()
+              ? data.profile.avatar_url.trim()
+              : null
+          );
+        }
+      } catch (error) {
+        console.error(
+          "Gagal mengambil foto profil administrator:",
+          error
+        );
+      }
+    }
+
+    void getAdminProfile();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Menutup dropdown notifikasi saat klik di luar dropdown.
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        notificationRef.current &&
+        !notificationRef.current.contains(event.target as Node)
+      ) {
+        setNotificationOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
 
@@ -567,7 +643,6 @@ export default function AdminAnggotaPage() {
         reviewedAt: result.member.reviewed_at ?? null,
       };
 
-      // Catat perubahan status hanya jika status benar-benar berubah.
       if (member.status !== updatedStatus) {
         const actionByStatus: Record<MemberStatus, string> = {
           pending: "Mengembalikan status anggota ke menunggu",
@@ -584,7 +659,6 @@ export default function AdminAnggotaPage() {
         );
       }
 
-      // Catat perubahan catatan tanpa menyimpan isi catatan ke audit log.
       const previousNotes = member.adminNotes?.trim() ?? "";
       const newNotes = updatedNotes?.trim() ?? "";
 
@@ -626,8 +700,6 @@ export default function AdminAnggotaPage() {
   const deleteMember = async (member: Member) => {
     if (updating || deletingId) return;
 
-    // Validasi tambahan di sisi frontend.
-    // API juga melakukan validasi status rejected.
     if (member.status !== "rejected") {
       setErrorMessage(
         "Hanya pendaftaran anggota berstatus Ditolak yang dapat dihapus."
@@ -636,7 +708,7 @@ export default function AdminAnggotaPage() {
     }
 
     const confirmed = window.confirm(
-      `Apakah kamu yakin ingin menghapus data pendaftaran "${member.name}"?\n\nData pendaftaran dan file CV akan dihapus permanen. Akun pengguna dan profilnya tetap dipertahankan.\n\nTindakan ini tidak dapat dibatalkan.`
+      `Apakah kamu yakin ingin menghapus data pendaftaran "${member.name}"?\n\nData pendaftaran, file CV, dan file KTP akan dihapus permanen. Akun pengguna dan profilnya tetap dipertahankan.\n\nTindakan ini tidak dapat dibatalkan.`
     );
 
     if (!confirmed) return;
@@ -672,12 +744,10 @@ export default function AdminAnggotaPage() {
         );
       }
 
-      // Hapus anggota dari daftar secara langsung.
       setMembers((current) =>
         current.filter((item) => item.id !== member.id)
       );
 
-      // Tutup modal jika penghapusan dilakukan dari halaman detail.
       if (selectedMember?.id === member.id) {
         setIsModalOpen(false);
         setSelectedMember(null);
@@ -690,7 +760,6 @@ export default function AdminAnggotaPage() {
           : result.message || "Data pendaftaran anggota berhasil dihapus."
       );
 
-      // Mencatat aktivitas penghapusan.
       await recordAdminActivity(
         "Menghapus data anggota ditolak",
         `Menghapus data pendaftaran anggota "${member.name}" yang berstatus Ditolak.`
@@ -865,19 +934,130 @@ export default function AdminAnggotaPage() {
               </div>
             </div>
 
+            {/* NOTIFIKASI DAN PROFIL ADMIN */}
             <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]">
-                {adminName.charAt(0).toUpperCase()}
+              {/* NOTIFICATION BELL */}
+              <div className="relative" ref={notificationRef}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setNotificationOpen((previous) => !previous)
+                  }
+                  aria-label={`Notifikasi anggota, ${waitingCount} pendaftaran menunggu persetujuan`}
+                  aria-expanded={notificationOpen}
+                  aria-haspopup="dialog"
+                  className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5e8e2] bg-white text-[#153f32] transition hover:bg-[#f4f6f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32]"
+                >
+                  <Bell size={19} strokeWidth={1.9} />
+
+                  {waitingCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#f7f7f2] bg-red-600 px-1 text-[10px] font-bold text-white">
+                      {waitingCount > 9 ? "9+" : waitingCount}
+                    </span>
+                  )}
+                </button>
+
+                {notificationOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="Ringkasan notifikasi anggota"
+                    className="absolute right-0 top-12 z-[70] w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#e5e8e2] bg-white shadow-xl"
+                  >
+                    <div className="border-b border-[#e5e8e2] bg-[#f8f9f6] px-4 py-4">
+                      <div className="flex items-center gap-2">
+                        <Bell size={17} className="text-[#153f32]" />
+                        <p className="text-sm font-bold text-[#153f32]">
+                          Notifikasi Anggota
+                        </p>
+                      </div>
+
+                      <p className="mt-1 text-xs leading-5 text-[#6b756f]">
+                        Ringkasan pendaftaran yang memerlukan perhatian administrator.
+                      </p>
+                    </div>
+
+                    <div className="space-y-3 p-4">
+                      <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                            <Clock3 size={17} />
+                          </span>
+
+                          <div>
+                            <p className="text-xs font-semibold text-amber-800">
+                              Menunggu Persetujuan
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-amber-700">
+                              Perlu ditinjau
+                            </p>
+                          </div>
+                        </div>
+
+                        <span className="text-xl font-bold tabular-nums text-amber-800">
+                          {loading ? "—" : waitingCount}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="rounded-xl bg-green-50 p-3">
+                          <p className="text-xs text-green-700">
+                            Anggota Aktif
+                          </p>
+                          <p className="mt-1 text-lg font-bold text-green-800">
+                            {loading ? "—" : activeCount}
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl bg-red-50 p-3">
+                          <p className="text-xs text-red-700">
+                            Ditolak
+                          </p>
+                          <p className="mt-1 text-lg font-bold text-red-700">
+                            {loading ? "—" : rejectedCount}
+                          </p>
+                        </div>
+                      </div>
+
+                      <Link
+                        href="/admin/anggota"
+                        onClick={() => setNotificationOpen(false)}
+                        className="block rounded-xl bg-[#153f32] px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-[#102f26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
+                      >
+                        Lihat Data Anggota
+                      </Link>
+
+                      <p className="text-[11px] leading-5 text-[#8a948d]">
+                        Ringkasan berdasarkan data anggota yang sedang dimuat. Muat ulang daftar untuk memperbarui informasi.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="hidden min-w-0 sm:block">
-                <p className="max-w-[160px] truncate text-sm font-bold text-[#153f32] md:max-w-[200px]">
-                  {adminInfoLoading ? "Memuat..." : adminName}
-                </p>
+              {/* ADMIN PROFILE */}
+              <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e5e8e2] bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]">
+                  {adminAvatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={adminAvatarUrl}
+                      alt="Foto profil administrator"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    adminName.charAt(0).toUpperCase()
+                  )}
+                </div>
 
-                <p className="text-xs text-[#929b94]">
-                  {adminRole}
-                </p>
+                <div className="hidden min-w-0 sm:block">
+                  <p className="max-w-[160px] truncate text-sm font-bold text-[#153f32] md:max-w-[200px]">
+                    {adminInfoLoading ? "Memuat..." : adminName}
+                  </p>
+
+                  <p className="text-xs text-[#929b94]">
+                    {adminRole}
+                  </p>
+                </div>
               </div>
             </div>
           </header>
@@ -964,7 +1144,9 @@ export default function AdminAnggotaPage() {
                     </span>
                   </div>
 
-                  <p className={`mt-4 text-3xl font-bold tabular-nums ${stat.valueClass}`}>
+                  <p
+                    className={`mt-4 text-3xl font-bold tabular-nums ${stat.valueClass}`}
+                  >
                     {loading ? "—" : stat.value}
                   </p>
 
@@ -1138,7 +1320,10 @@ export default function AdminAnggotaPage() {
                             {member.status === "pending" && (
                               <button
                                 type="button"
-                                disabled={Boolean(updatingId) || Boolean(deletingId)}
+                                disabled={
+                                  Boolean(updatingId) ||
+                                  Boolean(deletingId)
+                                }
                                 onClick={() =>
                                   void updateStatus(member, "approved")
                                 }
@@ -1153,7 +1338,10 @@ export default function AdminAnggotaPage() {
                             {member.status === "rejected" && (
                               <button
                                 type="button"
-                                disabled={Boolean(updatingId) || Boolean(deletingId)}
+                                disabled={
+                                  Boolean(updatingId) ||
+                                  Boolean(deletingId)
+                                }
                                 onClick={() => void deleteMember(member)}
                                 className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                               >
@@ -1352,6 +1540,44 @@ export default function AdminAnggotaPage() {
                 ) : (
                   <div className="rounded-xl border border-dashed border-[#dce2da] bg-[#f8f9f6] p-4 text-sm text-[#8a948d]">
                     Pendaftar tidak melampirkan CV.
+                  </div>
+                )}
+              </div>
+
+              {/* DOKUMEN KTP */}
+              <div className="mt-6">
+                <p className="mb-2 text-sm font-semibold text-[#153f32]">
+                  Kartu Tanda Penduduk (KTP)
+                </p>
+
+                {selectedMember.ktpUrl ? (
+                  <div className="flex flex-col gap-3 rounded-xl border border-[#e5e8e2] bg-[#f8f9f6] p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+                        <FileText size={20} />
+                      </span>
+
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#26332e]">
+                          Dokumen KTP Pendaftar
+                        </p>
+                        <p className="mt-1 text-xs text-[#8a948d]">
+                          Dokumen identitas anggota
+                        </p>
+                      </div>
+                    </div>
+
+                    <a
+                      href={selectedMember.ktpUrl}
+                      className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#153f32] px-4 py-2 text-xs font-semibold !text-white transition hover:bg-[#102f26] hover:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
+                    >
+                      <Download size={15} />
+                      Unduh KTP
+                    </a>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-[#dce2da] bg-[#f8f9f6] p-4 text-sm text-[#8a948d]">
+                    Dokumen KTP belum tersedia.
                   </div>
                 )}
               </div>

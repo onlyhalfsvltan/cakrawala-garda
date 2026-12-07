@@ -10,11 +10,15 @@ type MemberStatus = (typeof MEMBER_STATUSES)[number];
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const CV_BUCKET = "member-cvs";
+const KTP_BUCKET = "member-ktps";
+const SIGNED_URL_EXPIRY = 300;
+
 function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status });
 }
 
-// Memeriksa sesi dan hak akses administrator
+// Memeriksa sesi dan hak akses administrator.
 async function verifyAdmin() {
   const supabase = await createClient();
 
@@ -42,7 +46,10 @@ async function verifyAdmin() {
     .maybeSingle();
 
   if (roleError) {
-    console.error("Gagal memverifikasi role administrator:", roleError);
+    console.error(
+      "Gagal memverifikasi role administrator:",
+      roleError
+    );
 
     return {
       user: null,
@@ -92,6 +99,7 @@ export async function GET() {
         education,
         institution,
         cv_url,
+        ktp_url,
         status,
         admin_notes,
         reviewed_at,
@@ -104,7 +112,7 @@ export async function GET() {
       return jsonError("Gagal mengambil data anggota.", 500);
     }
 
-    // Mengambil email pengguna dari Supabase Auth
+    // Mengambil email pengguna dari Supabase Auth.
     const emailByUserId = new Map<string, string>();
 
     let page = 1;
@@ -141,16 +149,20 @@ export async function GET() {
       page++;
     }
 
-    // Membuat signed URL untuk CV dari bucket private
+    // Membuat signed URL CV dan KTP dari bucket private.
     const members = await Promise.all(
       (applications ?? []).map(async (application) => {
         let cvUrl: string | null = null;
+        let ktpUrl: string | null = null;
 
         if (application.cv_url) {
           const { data: signedUrlData, error: signedUrlError } =
             await supabaseAdmin.storage
-              .from("member-cvs")
-              .createSignedUrl(application.cv_url, 300);
+              .from(CV_BUCKET)
+              .createSignedUrl(
+                application.cv_url,
+                SIGNED_URL_EXPIRY
+              );
 
           if (signedUrlError) {
             console.error(
@@ -159,6 +171,28 @@ export async function GET() {
             );
           } else {
             cvUrl = signedUrlData.signedUrl;
+          }
+        }
+
+        if (application.ktp_url) {
+          const { data: signedUrlData, error: signedUrlError } =
+            await supabaseAdmin.storage
+              .from(KTP_BUCKET)
+              .createSignedUrl(
+                application.ktp_url,
+                SIGNED_URL_EXPIRY,
+                {
+                  download: "ktp",
+                }
+              );
+
+          if (signedUrlError) {
+            console.error(
+              `Gagal membuat signed URL KTP anggota ${application.user_id}:`,
+              signedUrlError
+            );
+          } else {
+            ktpUrl = signedUrlData.signedUrl;
           }
         }
 
@@ -173,6 +207,7 @@ export async function GET() {
           education: application.education ?? "",
           institution: application.institution ?? "",
           cvUrl,
+          ktpUrl,
           status: application.status,
           adminNotes: application.admin_notes,
           reviewedAt: application.reviewed_at,
@@ -200,7 +235,7 @@ export async function GET() {
 // ==================================================
 export async function PATCH(request: Request) {
   try {
-    // Pemeriksaan asal permintaan
+    // Pemeriksaan asal permintaan.
     const origin = request.headers.get("origin");
     const requestOrigin = new URL(request.url).origin;
 
@@ -208,7 +243,7 @@ export async function PATCH(request: Request) {
       return jsonError("Permintaan tidak diizinkan.", 403);
     }
 
-    // Pastikan request menggunakan JSON
+    // Pastikan request menggunakan JSON.
     if (
       !request.headers
         .get("content-type")
@@ -217,13 +252,13 @@ export async function PATCH(request: Request) {
       return jsonError("Format permintaan tidak valid.", 415);
     }
 
-    // Memeriksa hak akses administrator
+    // Memeriksa hak akses administrator.
     const { user, response } = await verifyAdmin();
 
     if (response) return response;
     if (!user) return jsonError("Unauthorized.", 401);
 
-    // Membaca dan memvalidasi JSON
+    // Membaca dan memvalidasi JSON.
     let body: Record<string, unknown>;
 
     try {
@@ -263,7 +298,10 @@ export async function PATCH(request: Request) {
 
     let adminNotes = "";
 
-    if (body.admin_notes !== undefined && body.admin_notes !== null) {
+    if (
+      body.admin_notes !== undefined &&
+      body.admin_notes !== null
+    ) {
       if (typeof body.admin_notes !== "string") {
         return jsonError(
           "Format catatan administrator tidak valid.",
@@ -283,7 +321,7 @@ export async function PATCH(request: Request) {
 
     const supabaseAdmin = createAdminClient();
 
-    // Perbarui status dan profil melalui satu transaksi database
+    // Perbarui status dan profil melalui satu transaksi database.
     const { data, error } = await supabaseAdmin.rpc(
       "admin_review_membership_application",
       {
@@ -300,14 +338,22 @@ export async function PATCH(request: Request) {
         error
       );
 
-      if (error.message?.includes("Profil anggota tidak ditemukan")) {
+      if (
+        error.message?.includes(
+          "Profil anggota tidak ditemukan"
+        )
+      ) {
         return jsonError(
           "Profil anggota tidak ditemukan. Status pengajuan tidak diubah.",
           409
         );
       }
 
-      if (error.message?.includes("Status pengajuan tidak valid")) {
+      if (
+        error.message?.includes(
+          "Status pengajuan tidak valid"
+        )
+      ) {
         return jsonError(
           "Status perubahan anggota tidak valid.",
           400
@@ -342,7 +388,7 @@ export async function PATCH(request: Request) {
 // ==================================================
 export async function DELETE(request: Request) {
   try {
-    // Pemeriksaan asal permintaan
+    // Pemeriksaan asal permintaan.
     const origin = request.headers.get("origin");
     const requestOrigin = new URL(request.url).origin;
 
@@ -350,7 +396,7 @@ export async function DELETE(request: Request) {
       return jsonError("Permintaan tidak diizinkan.", 403);
     }
 
-    // Pastikan request menggunakan JSON
+    // Pastikan request menggunakan JSON.
     if (
       !request.headers
         .get("content-type")
@@ -359,13 +405,13 @@ export async function DELETE(request: Request) {
       return jsonError("Format permintaan tidak valid.", 415);
     }
 
-    // Memeriksa hak akses administrator
+    // Memeriksa hak akses administrator.
     const { user, response } = await verifyAdmin();
 
     if (response) return response;
     if (!user) return jsonError("Unauthorized.", 401);
 
-    // Membaca dan memvalidasi JSON
+    // Membaca dan memvalidasi JSON.
     let body: Record<string, unknown>;
 
     try {
@@ -393,14 +439,14 @@ export async function DELETE(request: Request) {
 
     const supabaseAdmin = createAdminClient();
 
-    // Hanya menghapus pendaftaran berstatus rejected
+    // Hanya menghapus pendaftaran berstatus rejected.
     const { data: deletedMember, error: deleteError } =
       await supabaseAdmin
         .from("membership_applications")
         .delete()
         .eq("id", id)
         .eq("status", "rejected")
-        .select("id, user_id, full_name, cv_url")
+        .select("id, user_id, full_name, cv_url, ktp_url")
         .maybeSingle();
 
     if (deleteError) {
@@ -422,22 +468,42 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // Menghapus file CV jika tersedia
-    let cvCleanupWarning: string | null = null;
+    // Menghapus file CV dan KTP jika tersedia.
+    const cleanupWarnings: string[] = [];
 
     if (deletedMember.cv_url) {
-      const { error: storageError } = await supabaseAdmin.storage
-        .from("member-cvs")
-        .remove([deletedMember.cv_url]);
+      const { error: cvStorageError } =
+        await supabaseAdmin.storage
+          .from(CV_BUCKET)
+          .remove([deletedMember.cv_url]);
 
-      if (storageError) {
+      if (cvStorageError) {
         console.error(
           "Gagal menghapus file CV:",
-          storageError
+          cvStorageError
         );
 
-        cvCleanupWarning =
-          "Data pendaftaran berhasil dihapus, tetapi file CV belum berhasil dihapus dari penyimpanan.";
+        cleanupWarnings.push(
+          "File CV belum berhasil dihapus dari penyimpanan."
+        );
+      }
+    }
+
+    if (deletedMember.ktp_url) {
+      const { error: ktpStorageError } =
+        await supabaseAdmin.storage
+          .from(KTP_BUCKET)
+          .remove([deletedMember.ktp_url]);
+
+      if (ktpStorageError) {
+        console.error(
+          "Gagal menghapus file KTP:",
+          ktpStorageError
+        );
+
+        cleanupWarnings.push(
+          "File KTP belum berhasil dihapus dari penyimpanan."
+        );
       }
     }
 
@@ -448,7 +514,10 @@ export async function DELETE(request: Request) {
         userId: deletedMember.user_id,
         name: deletedMember.full_name,
       },
-      warning: cvCleanupWarning,
+      warning:
+        cleanupWarnings.length > 0
+          ? `Data pendaftaran berhasil dihapus, tetapi ${cleanupWarnings.join(" ")}`
+          : null,
     });
   } catch (error) {
     console.error("Admin anggota DELETE error:", error);

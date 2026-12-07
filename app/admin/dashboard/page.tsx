@@ -1,6 +1,7 @@
 
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -19,11 +20,17 @@ import {
   LoaderCircle,
   Clock3,
   Activity,
+  Contact,
 } from "lucide-react";
 
 type AdminInfo = {
   name?: string;
   isSuperAdmin?: boolean;
+};
+
+type AdminProfile = {
+  full_name?: string;
+  avatar_url?: string | null;
 };
 
 type ActivityLog = {
@@ -90,6 +97,16 @@ const menuGroups = [
       },
     ],
   },
+  {
+    title: "AKUN",
+    items: [
+      {
+        label: "Profil Admin",
+        href: "/admin/profil",
+        icon: Contact,
+      },
+    ],
+  },
 ];
 
 function getCategoryIcon(category: string) {
@@ -130,8 +147,8 @@ export default function AdminDashboardPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [adminName, setAdminName] = useState("Administrator");
+  const [adminAvatarUrl, setAdminAvatarUrl] = useState<string | null>(null);
   const [adminRole, setAdminRole] = useState("Admin Yayasan");
-  const [isAdminLoading, setIsAdminLoading] = useState(true);
   const [adminError, setAdminError] = useState("");
 
   const [activities, setActivities] = useState<ActivityLog[]>([]);
@@ -143,7 +160,7 @@ export default function AdminDashboardPage() {
   const [isStatsLoading, setIsStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState("");
 
-  // Mengambil informasi administrator
+  // Mengambil informasi administrator dan foto profil
   useEffect(() => {
     let active = true;
 
@@ -151,24 +168,42 @@ export default function AdminDashboardPage() {
       try {
         setAdminError("");
 
-        const response = await fetch("/api/admin/role", {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        });
+        const [roleResponse, profileResponse] = await Promise.all([
+          fetch("/api/admin/role", {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+          }),
+          fetch("/api/admin/profile", {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+          }),
+        ]);
 
-        if (!response.ok) {
+        if (!roleResponse.ok) {
           throw new Error("Informasi administrator tidak dapat dimuat.");
         }
 
-        const data: AdminInfo = await response.json();
+        const roleData: AdminInfo = await roleResponse.json();
+
+        let profileData: { profile?: AdminProfile } | null = null;
+
+        if (profileResponse.ok) {
+          profileData = await profileResponse.json();
+        }
 
         if (!active) return;
 
-        const superAdmin = data.isSuperAdmin === true;
+        const superAdmin = roleData.isSuperAdmin === true;
 
         setIsSuperAdmin(superAdmin);
-        setAdminName(data.name?.trim() || "Administrator");
+        setAdminName(
+          profileData?.profile?.full_name?.trim() ||
+            roleData.name?.trim() ||
+            "Administrator"
+        );
+        setAdminAvatarUrl(profileData?.profile?.avatar_url || null);
         setAdminRole(superAdmin ? "Super Admin" : "Admin Yayasan");
       } catch (error) {
         if (!active) return;
@@ -178,10 +213,6 @@ export default function AdminDashboardPage() {
             ? error.message
             : "Gagal mengambil informasi administrator."
         );
-      } finally {
-        if (active) {
-          setIsAdminLoading(false);
-        }
       }
     };
 
@@ -358,6 +389,7 @@ export default function AdminDashboardPage() {
     },
   ];
 
+  // Menu Manajemen Admin hanya untuk Super Admin
   const visibleMenuGroups = menuGroups.map((group) => {
     if (group.title !== "MANAJEMEN" || !isSuperAdmin) {
       return group;
@@ -414,7 +446,10 @@ export default function AdminDashboardPage() {
               <div className="space-y-1">
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const active = pathname === item.href;
+                  const active =
+                    pathname === item.href ||
+                    (item.href === "/admin/profil" &&
+                      pathname.startsWith("/admin/profil"));
 
                   return (
                     <Link
@@ -489,16 +524,38 @@ export default function AdminDashboardPage() {
           <div className="flex min-w-0 items-center gap-3">
             <AdminNotificationBell />
 
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#153f32] font-bold uppercase text-[#d8b76a]">
-              {adminName.charAt(0)}
-            </div>
+            {/* Akses cepat ke Profil Admin */}
+            <Link
+              href="/admin/profil"
+              className="flex min-w-0 items-center gap-3 rounded-xl transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
+              aria-label="Lihat profil administrator"
+              title="Profil Admin"
+            >
+              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#153f32] font-bold uppercase text-[#d8b76a]">
+                {adminAvatarUrl ? (
+                  <Image
+                    key={adminAvatarUrl}
+                    src={adminAvatarUrl}
+                    alt="Foto profil administrator"
+                    fill
+                    sizes="40px"
+                    unoptimized
+                    className="object-cover"
+                  />
+                ) : (
+                  adminName.charAt(0)
+                )}
+              </div>
 
-            <div className="hidden min-w-0 sm:block">
-              <p className="max-w-[200px] truncate text-sm font-bold text-[#153f32]">
-                {adminName}
-              </p>
-              <p className="text-xs text-[#929b94]">{adminRole}</p>
-            </div>
+              <div className="hidden min-w-0 sm:block">
+                <p className="max-w-[200px] truncate text-sm font-bold text-[#153f32]">
+                  {adminName}
+                </p>
+                <p className="text-xs text-[#929b94]">
+                  {adminRole}
+                </p>
+              </div>
+            </Link>
           </div>
         </header>
 

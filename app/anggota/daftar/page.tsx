@@ -8,6 +8,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
 export default function AnggotaDaftarPage() {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
@@ -15,7 +17,9 @@ export default function AnggotaDaftarPage() {
   const [checkingSession, setCheckingSession] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   const [cvFile, setCvFile] = useState<File | null>(null);
+  const [ktpFile, setKtpFile] = useState<File | null>(null);
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -97,7 +101,9 @@ export default function AnggotaDaftarPage() {
   }, [supabase, router]);
 
   const handleChange = (
-    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+    e: ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >
   ) => {
     const { name, value } = e.target;
 
@@ -107,6 +113,7 @@ export default function AnggotaDaftarPage() {
     }));
   };
 
+  // Validasi file CV
   const handleCvChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
 
@@ -124,7 +131,7 @@ export default function AnggotaDaftarPage() {
       return;
     }
 
-    if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+    if (file.size === 0 || file.size > MAX_FILE_SIZE) {
       setErrorMessage(
         "Ukuran CV harus lebih dari 0 dan maksimal 5 MB."
       );
@@ -133,6 +140,50 @@ export default function AnggotaDaftarPage() {
     }
 
     setCvFile(file);
+  };
+
+  // Validasi file KTP
+  const handleKtpChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+
+    setErrorMessage("");
+    setKtpFile(null);
+
+    if (!file) return;
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "application/pdf",
+    ];
+
+    const allowedExtensions = [".jpg", ".jpeg", ".png", ".pdf"];
+
+    const fileName = file.name.toLowerCase();
+    const hasAllowedExtension = allowedExtensions.some((extension) =>
+      fileName.endsWith(extension)
+    );
+
+    if (
+      !allowedTypes.includes(file.type) ||
+      !hasAllowedExtension
+    ) {
+      setErrorMessage(
+        "KTP harus menggunakan format JPG, JPEG, PNG, atau PDF."
+      );
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size === 0 || file.size > MAX_FILE_SIZE) {
+      setErrorMessage(
+        "Ukuran KTP harus lebih dari 0 dan maksimal 5 MB."
+      );
+      e.target.value = "";
+      return;
+    }
+
+    setKtpFile(file);
   };
 
   // Validasi persyaratan password
@@ -164,15 +215,16 @@ export default function AnggotaDaftarPage() {
       !address ||
       !education ||
       !institution ||
-      !cvFile
+      !cvFile ||
+      !ktpFile
     ) {
       setErrorMessage(
-        "Mohon lengkapi seluruh data wajib termasuk CV."
+        "Mohon lengkapi seluruh data wajib, termasuk CV dan KTP."
       );
       return;
     }
 
-    // Periksa minimal panjang password
+    // Validasi minimal panjang password
     if (formData.password.length < 8) {
       setErrorMessage(
         "Password minimal harus 8 karakter."
@@ -180,7 +232,7 @@ export default function AnggotaDaftarPage() {
       return;
     }
 
-    // Periksa minimal satu huruf besar
+    // Validasi minimal satu huruf besar
     if (!/[A-Z]/.test(formData.password)) {
       setErrorMessage(
         "Password wajib memiliki minimal 1 huruf besar (A-Z)."
@@ -188,7 +240,7 @@ export default function AnggotaDaftarPage() {
       return;
     }
 
-    // Periksa minimal satu angka
+    // Validasi minimal satu angka
     if (!/[0-9]/.test(formData.password)) {
       setErrorMessage(
         "Password wajib memiliki minimal 1 angka (0-9)."
@@ -196,7 +248,7 @@ export default function AnggotaDaftarPage() {
       return;
     }
 
-    // Periksa minimal satu simbol
+    // Validasi minimal satu simbol
     if (!/[^A-Za-z0-9]/.test(formData.password)) {
       setErrorMessage(
         "Password wajib memiliki minimal 1 simbol, seperti !, @, #, atau $."
@@ -214,13 +266,16 @@ export default function AnggotaDaftarPage() {
     try {
       /*
        * LANGKAH 1:
-       * Upload CV terlebih dahulu melalui API server.
+       * Upload CV dan KTP melalui API server.
        *
-       * API mengembalikan cvPath yang akan disimpan
-       * sebagai metadata ketika akun didaftarkan.
+       * API akan mengembalikan cvPath dan ktpPath.
+       * Kedua path akan disimpan sebagai metadata
+       * ketika akun anggota didaftarkan.
        */
       const uploadFormData = new FormData();
+
       uploadFormData.append("cv", cvFile);
+      uploadFormData.append("ktp", ktpFile);
 
       const uploadResponse = await fetch(
         "/api/anggota/upload-cv",
@@ -232,9 +287,14 @@ export default function AnggotaDaftarPage() {
 
       const uploadResult = await uploadResponse.json();
 
-      if (!uploadResponse.ok || !uploadResult.cvPath) {
+      if (
+        !uploadResponse.ok ||
+        !uploadResult.cvPath ||
+        !uploadResult.ktpPath
+      ) {
         throw new Error(
-          uploadResult.error || "Gagal mengunggah CV."
+          uploadResult.error ||
+            "Gagal mengunggah CV dan KTP."
         );
       }
 
@@ -242,9 +302,11 @@ export default function AnggotaDaftarPage() {
        * LANGKAH 2:
        * Buat akun Supabase Auth.
        *
-       * Trigger handle_new_user akan membaca metadata
+       * Trigger handle_new_user membaca metadata
        * dan membuat profile serta membership_application.
-       * cv_url sudah tersedia sejak proses pembuatan akun.
+       *
+       * cv_url dan ktp_url sudah tersedia sejak
+       * proses pembuatan akun.
        */
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -258,6 +320,7 @@ export default function AnggotaDaftarPage() {
             institution,
             reason: reason || null,
             cv_url: uploadResult.cvPath,
+            ktp_url: uploadResult.ktpPath,
           },
         },
       });
@@ -288,11 +351,11 @@ export default function AnggotaDaftarPage() {
        */
       if (data.session) {
         setSuccessMessage(
-          "Pendaftaran anggota berhasil dikirim. Data dan CV kamu sudah tersimpan. Pengajuan keanggotaan sedang menunggu persetujuan administrator."
+          "Pendaftaran anggota berhasil dikirim. Data, CV, dan KTP kamu sudah tersimpan. Pengajuan keanggotaan sedang menunggu persetujuan administrator."
         );
       } else {
         setSuccessMessage(
-          "Pendaftaran akun berhasil. Silakan periksa email kamu untuk melakukan konfirmasi. Setelah itu, pengajuan keanggotaan akan menunggu persetujuan administrator."
+          "Pendaftaran akun berhasil. Silakan periksa email kamu untuk melakukan konfirmasi. CV dan KTP telah diunggah dan pengajuan keanggotaan akan menunggu persetujuan administrator."
         );
       }
 
@@ -309,13 +372,22 @@ export default function AnggotaDaftarPage() {
       });
 
       setCvFile(null);
+      setKtpFile(null);
 
       const cvInput = document.getElementById(
         "cv"
       ) as HTMLInputElement | null;
 
+      const ktpInput = document.getElementById(
+        "ktp"
+      ) as HTMLInputElement | null;
+
       if (cvInput) {
         cvInput.value = "";
+      }
+
+      if (ktpInput) {
+        ktpInput.value = "";
       }
     } catch (error: unknown) {
       console.error("Registrasi anggota gagal:", error);
@@ -436,12 +508,13 @@ export default function AnggotaDaftarPage() {
               <p className="mt-2 text-sm leading-6 text-green-700">
                 {successMessage}
               </p>
+
               <Link
-              href="/anggota/login"
-              className="mt-4 inline-flex rounded-lg bg-[#153F32] px-5 py-2.5 text-sm font-semibold !text-white transition hover:bg-[#102F26] hover:!text-white"
+                href="/anggota/login"
+                className="mt-4 inline-flex rounded-lg bg-[#153F32] px-5 py-2.5 text-sm font-semibold !text-white transition hover:bg-[#102F26] hover:!text-white"
               >
                 Ke Halaman Login
-                </Link>
+              </Link>
             </div>
           )}
 
@@ -579,6 +652,7 @@ export default function AnggotaDaftarPage() {
                 />
               </div>
 
+              {/* Upload CV */}
               <div>
                 <label
                   htmlFor="cv"
@@ -586,6 +660,7 @@ export default function AnggotaDaftarPage() {
                 >
                   Upload CV (PDF, maksimal 5 MB) *
                 </label>
+
                 <input
                   id="cv"
                   type="file"
@@ -596,13 +671,45 @@ export default function AnggotaDaftarPage() {
                 />
 
                 {cvFile && (
-                  <p className="mt-2 text-xs text-green-700">
+                  <p className="mt-2 break-all text-xs text-green-700">
                     File dipilih: {cvFile.name}
                   </p>
                 )}
 
                 <p className="mt-1 text-xs text-gray-400">
                   Format PDF dengan ukuran maksimal 5 MB.
+                </p>
+              </div>
+
+              {/* Upload KTP */}
+              <div>
+                <label
+                  htmlFor="ktp"
+                  className="mb-2 block text-sm font-semibold text-gray-700"
+                >
+                  Upload KTP (JPG, JPEG, PNG, atau PDF, maksimal 5 MB) *
+                </label>
+
+                <input
+                  id="ktp"
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                  onChange={handleKtpChange}
+                  className={`${inputClass} file:mr-3 file:rounded-lg file:border-0 file:bg-[#153F32] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white`}
+                  required
+                />
+
+                {ktpFile && (
+                  <p className="mt-2 break-all text-xs text-green-700">
+                    File dipilih: {ktpFile.name}
+                  </p>
+                )}
+
+                <p className="mt-1 text-xs leading-5 text-gray-400">
+                  Unggah foto atau scan KTP yang jelas dan dapat dibaca.
+                  Format JPG, JPEG, PNG, atau PDF dengan ukuran maksimal
+                  5 MB. Dokumen KTP disimpan secara privat dan hanya
+                  digunakan untuk keperluan verifikasi keanggotaan.
                 </p>
               </div>
 
@@ -674,7 +781,8 @@ export default function AnggotaDaftarPage() {
                           : "text-gray-500"
                       }
                     >
-                      {passwordRequirements.minLength ? "✓" : "○"} Minimal 8 karakter
+                      {passwordRequirements.minLength ? "✓" : "○"} Minimal
+                      8 karakter
                     </li>
 
                     <li
@@ -684,7 +792,8 @@ export default function AnggotaDaftarPage() {
                           : "text-gray-500"
                       }
                     >
-                      {passwordRequirements.uppercase ? "✓" : "○"} Minimal 1 huruf besar (A-Z)
+                      {passwordRequirements.uppercase ? "✓" : "○"} Minimal
+                      1 huruf besar (A-Z)
                     </li>
 
                     <li
@@ -694,7 +803,8 @@ export default function AnggotaDaftarPage() {
                           : "text-gray-500"
                       }
                     >
-                      {passwordRequirements.number ? "✓" : "○"} Minimal 1 angka (0-9)
+                      {passwordRequirements.number ? "✓" : "○"} Minimal
+                      1 angka (0-9)
                     </li>
 
                     <li
@@ -704,7 +814,8 @@ export default function AnggotaDaftarPage() {
                           : "text-gray-500"
                       }
                     >
-                      {passwordRequirements.symbol ? "✓" : "○"} Minimal 1 simbol (!@#$%&*)
+                      {passwordRequirements.symbol ? "✓" : "○"} Minimal
+                      1 simbol (!@#$%&*)
                     </li>
                   </ul>
                 </div>
@@ -718,11 +829,14 @@ export default function AnggotaDaftarPage() {
                 >
                   Konfirmasi Password *
                 </label>
+
                 <div className="relative">
                   <input
                     id="confirmPassword"
                     name="confirmPassword"
-                    type={showConfirmPassword ? "text" : "password"}
+                    type={
+                      showConfirmPassword ? "text" : "password"
+                    }
                     value={formData.confirmPassword}
                     onChange={handleChange}
                     placeholder="Masukkan ulang password"
@@ -730,6 +844,7 @@ export default function AnggotaDaftarPage() {
                     autoComplete="new-password"
                     required
                   />
+
                   <button
                     type="button"
                     onClick={() =>

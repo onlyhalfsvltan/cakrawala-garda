@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,6 +23,11 @@ import {
   Clock,
   LoaderCircle,
   ArrowLeft,
+  Bell,
+  ChevronDown,
+  CheckCircle2,
+  FileText,
+  UserCircle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -189,8 +193,14 @@ export default function AdminNewsPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [supabase] = useState(() => createClient());
 
+  // PROFIL ADMINISTRATOR
   const [adminName, setAdminName] = useState("Administrator");
   const [adminRole, setAdminRole] = useState("Admin Yayasan");
+  const [adminAvatarUrl, setAdminAvatarUrl] = useState<string | null>(null);
+
+  // NOTIFIKASI
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const notificationRef = useRef<HTMLDivElement | null>(null);
 
   const [news, setNews] = useState<News[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -230,6 +240,91 @@ export default function AdminNewsPage() {
   const fileInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const objectUrlRefs = useRef<string[]>([]);
   const fetchSequenceRef = useRef(0);
+
+  // MENGAMBIL PROFIL ADMINISTRATOR
+  useEffect(() => {
+    let active = true;
+
+    const getAdminInfo = async () => {
+      // Ambil role dan nama dari API administrator
+      try {
+        const response = await fetch("/api/admin/role", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+
+          if (active) {
+            setAdminName(data.name || "Administrator");
+            setAdminRole(
+              data.isSuperAdmin ? "Super Admin" : "Admin Yayasan"
+            );
+          }
+        }
+      } catch (error) {
+        console.error(
+          "Gagal mengambil informasi administrator:",
+          error
+        );
+      }
+
+      // Ambil foto profil dari tabel profiles
+      try {
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser();
+
+        if (authError) throw authError;
+        if (!user) return;
+
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("full_name, avatar_url")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (profileError) throw profileError;
+
+        if (active && profile) {
+          setAdminAvatarUrl(profile.avatar_url || null);
+
+          if (profile.full_name) {
+            setAdminName(profile.full_name);
+          }
+        }
+      } catch (error) {
+        console.error("Gagal mengambil profil administrator:", error);
+      }
+    };
+
+    getAdminInfo();
+
+    return () => {
+      active = false;
+    };
+  }, [supabase]);
+
+  // MENUTUP DROPDOWN NOTIFIKASI KETIKA KLIK DI LUAR
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        notificationRef.current &&
+        !notificationRef.current.contains(event.target as Node)
+      ) {
+        setIsNotificationOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+    };
+  }, []);
 
   const recordAdminActivity = async (
     action: string,
@@ -335,44 +430,29 @@ export default function AdminNewsPage() {
     fetchNews();
   }, [fetchNews]);
 
-  useEffect(() => {
-    let active = true;
-
-    const getAdminInfo = async () => {
-      try {
-        const response = await fetch("/api/admin/role", {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        });
-
-        if (!response.ok) return;
-
-        const data = await response.json();
-
-        if (active) {
-          setAdminName(data.name || "Administrator");
-          setAdminRole(
-            data.isSuperAdmin ? "Super Admin" : "Admin Yayasan"
-          );
-        }
-      } catch (error) {
-        console.error("Gagal mengambil informasi administrator:", error);
-      }
-    };
-
-    getAdminInfo();
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const publishedCount = news.filter(
     (item) => item.status === "Dipublikasikan"
   ).length;
 
-  const draftCount = news.length - publishedCount;
+  const draftCount = news.filter(
+    (item) => item.status === "Draft"
+  ).length;
+
+  // DAFTAR BERITA DRAFT UNTUK NOTIFIKASI
+  const draftNotifications = [...news]
+    .filter((item) => item.status === "Draft")
+    .sort((a, b) => {
+      const dateA = new Date(
+        a.updated_at || a.uploaded_at || 0
+      ).getTime();
+
+      const dateB = new Date(
+        b.updated_at || b.uploaded_at || 0
+      ).getTime();
+
+      return dateB - dateA;
+    })
+    .slice(0, 5);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -994,6 +1074,7 @@ export default function AdminNewsPage() {
       {/* KONTEN UTAMA */}
       <section className="min-w-0 lg:pl-72">
         <div className="mx-auto max-w-[1440px] space-y-7 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+          {/* HEADER */}
           <header className="flex items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-4">
               <button
@@ -1017,16 +1098,148 @@ export default function AdminNewsPage() {
               </div>
             </div>
 
-            <div className="flex min-w-0 shrink-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]">
-                {adminName.charAt(0)}
+            {/* NOTIFIKASI DAN PROFIL */}
+            <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+              {/* NOTIFICATION BELL */}
+              <div className="relative" ref={notificationRef}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setIsNotificationOpen((previous) => !previous)
+                  }
+                  aria-label="Buka notifikasi"
+                  aria-expanded={isNotificationOpen}
+                  aria-haspopup="true"
+                  className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition ${
+                    isNotificationOpen
+                      ? "border-[#153f32] bg-[#edf2ed] text-[#153f32]"
+                      : "border-[#e5e8e2] bg-white text-[#526157] hover:bg-[#f2f5f0]"
+                  }`}
+                >
+                  <Bell size={19} />
+
+                  {draftCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-[19px] min-w-[19px] items-center justify-center rounded-full border-2 border-[#f7f7f2] bg-red-500 px-1 text-[9px] font-bold text-white">
+                      {draftCount > 99 ? "99+" : draftCount}
+                    </span>
+                  )}
+                </button>
+
+                {/* DROPDOWN NOTIFIKASI */}
+                {isNotificationOpen && (
+                  <div className="absolute right-0 top-12 z-[80] w-[min(360px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-[#e5e8e2] bg-white shadow-xl">
+                    <div className="flex items-center justify-between border-b border-[#edf0eb] px-5 py-4">
+                      <div>
+                        <h3 className="text-sm font-bold text-[#153f32]">
+                          Notifikasi
+                        </h3>
+                        <p className="mt-1 text-xs text-[#8a948d]">
+                          Ringkasan pengelolaan berita
+                        </p>
+                      </div>
+
+                      <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700">
+                        {draftCount} Draft
+                      </span>
+                    </div>
+
+                    <div className="max-h-[360px] overflow-y-auto">
+                      {isLoading ? (
+                        <div className="flex flex-col items-center px-5 py-9 text-center">
+                          <LoaderCircle
+                            size={22}
+                            className="animate-spin text-[#153f32]"
+                          />
+                          <p className="mt-3 text-xs text-[#8a948d]">
+                            Memuat notifikasi...
+                          </p>
+                        </div>
+                      ) : draftNotifications.length > 0 ? (
+                        <div className="divide-y divide-[#edf0eb]">
+                          {draftNotifications.map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                setIsNotificationOpen(false);
+                                openEditModal(item);
+                              }}
+                              className="flex w-full gap-3 px-5 py-4 text-left transition hover:bg-[#f8f9f6]"
+                            >
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                                <FileText size={17} />
+                              </span>
+
+                              <span className="min-w-0 flex-1">
+                                <span className="block line-clamp-2 text-xs font-semibold leading-5 text-[#26332e]">
+                                  {item.title}
+                                </span>
+
+                                <span className="mt-1 block text-[10px] text-[#8a948d]">
+                                  {item.category}
+                                </span>
+
+                                <span className="mt-1 block text-[10px] text-amber-700">
+                                  Menunggu publikasi
+                                </span>
+                              </span>
+
+                              <ChevronDown
+                                size={15}
+                                className="mt-1 shrink-0 -rotate-90 text-[#a1aaa2]"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="px-5 py-9 text-center">
+                          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-green-700">
+                            <CheckCircle2 size={23} />
+                          </span>
+
+                          <p className="mt-3 text-sm font-semibold text-[#153f32]">
+                            Tidak ada berita Draft
+                          </p>
+
+                          <p className="mt-1 text-xs leading-5 text-[#8a948d]">
+                            Semua berita sudah dipublikasikan atau belum
+                            ada berita yang ditambahkan.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="border-t border-[#edf0eb] bg-[#fcfcfa] px-5 py-3">
+                      <p className="text-[10px] leading-5 text-[#929b94]">
+                        Notifikasi ini menampilkan berita berstatus Draft
+                        yang perlu ditinjau sebelum dipublikasikan.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="hidden min-w-0 sm:block">
-                <p className="max-w-[200px] truncate text-sm font-bold text-[#153f32]">
-                  {adminName}
-                </p>
-                <p className="text-xs text-[#929b94]">{adminRole}</p>
+              {/* PROFIL ADMINISTRATOR */}
+              <div className="flex min-w-0 items-center gap-3 border-l border-[#e5e8e2] pl-3 sm:pl-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e5e8e2] bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]">
+                  {adminAvatarUrl ? (
+                    <img
+                      src={adminAvatarUrl}
+                      alt={`Foto profil ${adminName}`}
+                      className="h-full w-full object-cover"
+                      onError={() => setAdminAvatarUrl(null)}
+                    />
+                  ) : (
+                    adminName.trim().charAt(0) || "A"
+                  )}
+                </div>
+
+                <div className="hidden min-w-0 sm:block">
+                  <p className="max-w-[200px] truncate text-sm font-bold text-[#153f32]">
+                    {adminName}
+                  </p>
+                  <p className="text-xs text-[#929b94]">{adminRole}</p>
+                </div>
               </div>
             </div>
           </header>
