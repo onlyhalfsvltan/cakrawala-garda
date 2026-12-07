@@ -6,6 +6,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { AlertTriangle, X, CheckCircle2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -36,7 +37,15 @@ export default function AnggotaDaftarPage() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [showErrorAlert, setShowErrorAlert] = useState(false);
 
+  // Menampilkan popup kesalahan dan mengarahkan perhatian pengguna
+  const showError = (message: string) => {
+    setErrorMessage(message);
+    setShowErrorAlert(true);
+  };
+
+  // Memeriksa sesi akun yang sudah login
   useEffect(() => {
     let isMounted = true;
 
@@ -63,7 +72,7 @@ export default function AnggotaDaftarPage() {
           await supabase.auth.signOut();
 
           if (isMounted) {
-            setErrorMessage(
+            showError(
               "Gagal memeriksa sesi akun. Silakan coba kembali."
             );
           }
@@ -82,7 +91,7 @@ export default function AnggotaDaftarPage() {
         await supabase.auth.signOut();
 
         if (isMounted) {
-          setErrorMessage(
+          showError(
             "Terjadi kesalahan saat memeriksa sesi akun."
           );
         }
@@ -93,7 +102,7 @@ export default function AnggotaDaftarPage() {
       }
     }
 
-    checkExistingSession();
+    void checkExistingSession();
 
     return () => {
       isMounted = false;
@@ -111,6 +120,11 @@ export default function AnggotaDaftarPage() {
       ...previous,
       [name]: value,
     }));
+
+    if (errorMessage) {
+      setErrorMessage("");
+      setShowErrorAlert(false);
+    }
   };
 
   // Validasi file CV
@@ -118,6 +132,7 @@ export default function AnggotaDaftarPage() {
     const file = e.target.files?.[0] ?? null;
 
     setErrorMessage("");
+    setShowErrorAlert(false);
     setCvFile(null);
 
     if (!file) return;
@@ -126,13 +141,13 @@ export default function AnggotaDaftarPage() {
       file.type !== "application/pdf" ||
       !file.name.toLowerCase().endsWith(".pdf")
     ) {
-      setErrorMessage("CV harus menggunakan format PDF.");
+      showError("CV harus menggunakan format PDF.");
       e.target.value = "";
       return;
     }
 
     if (file.size === 0 || file.size > MAX_FILE_SIZE) {
-      setErrorMessage(
+      showError(
         "Ukuran CV harus lebih dari 0 dan maksimal 5 MB."
       );
       e.target.value = "";
@@ -147,6 +162,7 @@ export default function AnggotaDaftarPage() {
     const file = e.target.files?.[0] ?? null;
 
     setErrorMessage("");
+    setShowErrorAlert(false);
     setKtpFile(null);
 
     if (!file) return;
@@ -168,7 +184,7 @@ export default function AnggotaDaftarPage() {
       !allowedTypes.includes(file.type) ||
       !hasAllowedExtension
     ) {
-      setErrorMessage(
+      showError(
         "KTP harus menggunakan format JPG, JPEG, PNG, atau PDF."
       );
       e.target.value = "";
@@ -176,7 +192,7 @@ export default function AnggotaDaftarPage() {
     }
 
     if (file.size === 0 || file.size > MAX_FILE_SIZE) {
-      setErrorMessage(
+      showError(
         "Ukuran KTP harus lebih dari 0 dan maksimal 5 MB."
       );
       e.target.value = "";
@@ -194,11 +210,13 @@ export default function AnggotaDaftarPage() {
     symbol: /[^A-Za-z0-9]/.test(formData.password),
   };
 
+  // Proses pendaftaran anggota
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     setErrorMessage("");
     setSuccessMessage("");
+    setShowErrorAlert(false);
 
     const fullName = formData.fullName.trim();
     const email = formData.email.trim().toLowerCase();
@@ -218,46 +236,40 @@ export default function AnggotaDaftarPage() {
       !cvFile ||
       !ktpFile
     ) {
-      setErrorMessage(
+      showError(
         "Mohon lengkapi seluruh data wajib, termasuk CV dan KTP."
       );
       return;
     }
 
-    // Validasi minimal panjang password
     if (formData.password.length < 8) {
-      setErrorMessage(
-        "Password minimal harus 8 karakter."
-      );
+      showError("Password minimal harus 8 karakter.");
       return;
     }
 
-    // Validasi minimal satu huruf besar
     if (!/[A-Z]/.test(formData.password)) {
-      setErrorMessage(
+      showError(
         "Password wajib memiliki minimal 1 huruf besar (A-Z)."
       );
       return;
     }
 
-    // Validasi minimal satu angka
     if (!/[0-9]/.test(formData.password)) {
-      setErrorMessage(
+      showError(
         "Password wajib memiliki minimal 1 angka (0-9)."
       );
       return;
     }
 
-    // Validasi minimal satu simbol
     if (!/[^A-Za-z0-9]/.test(formData.password)) {
-      setErrorMessage(
+      showError(
         "Password wajib memiliki minimal 1 simbol, seperti !, @, #, atau $."
       );
       return;
     }
 
     if (formData.password !== formData.confirmPassword) {
-      setErrorMessage("Konfirmasi password tidak sesuai.");
+      showError("Konfirmasi password tidak sesuai.");
       return;
     }
 
@@ -267,10 +279,6 @@ export default function AnggotaDaftarPage() {
       /*
        * LANGKAH 1:
        * Upload CV dan KTP melalui API server.
-       *
-       * API akan mengembalikan cvPath dan ktpPath.
-       * Kedua path akan disimpan sebagai metadata
-       * ketika akun anggota didaftarkan.
        */
       const uploadFormData = new FormData();
 
@@ -300,13 +308,7 @@ export default function AnggotaDaftarPage() {
 
       /*
        * LANGKAH 2:
-       * Buat akun Supabase Auth.
-       *
-       * Trigger handle_new_user membaca metadata
-       * dan membuat profile serta membership_application.
-       *
-       * cv_url dan ktp_url sudah tersedia sejak
-       * proses pembuatan akun.
+       * Membuat akun Supabase Auth.
        */
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -344,10 +346,7 @@ export default function AnggotaDaftarPage() {
 
       /*
        * LANGKAH 3:
-       * Tampilkan pesan sesuai konfigurasi konfirmasi email.
-       *
-       * Jika session tersedia, pengguna sudah masuk.
-       * Jika tidak tersedia, pengguna perlu memeriksa email.
+       * Menampilkan pesan keberhasilan.
        */
       if (data.session) {
         setSuccessMessage(
@@ -382,13 +381,8 @@ export default function AnggotaDaftarPage() {
         "ktp"
       ) as HTMLInputElement | null;
 
-      if (cvInput) {
-        cvInput.value = "";
-      }
-
-      if (ktpInput) {
-        ktpInput.value = "";
-      }
+      if (cvInput) cvInput.value = "";
+      if (ktpInput) ktpInput.value = "";
     } catch (error: unknown) {
       console.error("Registrasi anggota gagal:", error);
 
@@ -397,7 +391,13 @@ export default function AnggotaDaftarPage() {
           ? error.message
           : "Terjadi kesalahan saat melakukan pendaftaran.";
 
-      setErrorMessage(message);
+      showError(message);
+
+      // Mengarahkan pengguna ke bagian atas formulir
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
     } finally {
       setLoading(false);
     }
@@ -421,7 +421,74 @@ export default function AnggotaDaftarPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F7F7F2] px-4 py-10 sm:px-6">
+
+      {/* POPUP ERROR */}
+      {showErrorAlert && errorMessage && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 px-5 py-8 backdrop-blur-sm"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="registration-error-title"
+          aria-describedby="registration-error-description"
+        >
+          <div className="relative w-full max-w-md animate-in fade-in zoom-in-95 duration-200 rounded-2xl border border-red-200 bg-white p-6 shadow-2xl sm:p-8">
+
+            <button
+              type="button"
+              onClick={() => setShowErrorAlert(false)}
+              aria-label="Tutup pemberitahuan"
+              className="absolute right-4 top-4 rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-100">
+              <AlertTriangle
+                size={32}
+                className="text-red-600"
+              />
+            </div>
+
+            <div className="mt-5 text-center">
+              <h3
+                id="registration-error-title"
+                className="text-xl font-bold text-red-700 sm:text-2xl"
+              >
+                Pendaftaran Gagal!
+              </h3>
+
+              <p
+                id="registration-error-description"
+                className="mt-3 text-sm leading-7 text-gray-600"
+              >
+                Maaf, pendaftaran anggota belum berhasil diproses.
+                Silakan periksa informasi berikut dan coba kembali.
+              </p>
+
+              <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-left">
+                <p className="text-xs font-bold uppercase tracking-wide text-red-700">
+                  Penyebab kegagalan
+                </p>
+
+                <p className="mt-2 break-words text-sm leading-6 text-red-800">
+                  {errorMessage}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowErrorAlert(false)}
+                className="mt-6 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-red-700"
+              >
+                Mengerti, Periksa Kembali
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="grid w-full max-w-6xl overflow-hidden rounded-3xl bg-white shadow-xl lg:grid-cols-2">
+
         {/* Panel kiri */}
         <div className="relative hidden flex-col justify-between overflow-hidden bg-[#153F32] p-10 text-white lg:flex xl:p-14">
           <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full border border-white/10" />
@@ -490,9 +557,20 @@ export default function AnggotaDaftarPage() {
           {errorMessage && (
             <div
               role="alert"
-              className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+              className="mb-6 flex items-start gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-700"
             >
-              {errorMessage}
+              <AlertTriangle
+                size={20}
+                className="mt-0.5 shrink-0"
+              />
+              <div>
+                <p className="font-bold">
+                  Pendaftaran belum berhasil
+                </p>
+                <p className="mt-1 leading-6">
+                  {errorMessage}
+                </p>
+              </div>
             </div>
           )}
 
@@ -501,9 +579,15 @@ export default function AnggotaDaftarPage() {
               role="status"
               className="mb-6 rounded-xl border border-green-200 bg-green-50 p-4"
             >
-              <p className="font-semibold text-green-800">
-                Pendaftaran berhasil!
-              </p>
+              <div className="flex items-center gap-2">
+                <CheckCircle2
+                  size={20}
+                  className="text-green-700"
+                />
+                <p className="font-semibold text-green-800">
+                  Pendaftaran berhasil!
+                </p>
+              </div>
 
               <p className="mt-2 text-sm leading-6 text-green-700">
                 {successMessage}
@@ -767,55 +851,26 @@ export default function AnggotaDaftarPage() {
                   </button>
                 </div>
 
-                {/* Informasi persyaratan password */}
                 <div className="mt-3 rounded-xl border border-gray-100 bg-[#F7F7F2] p-4">
                   <p className="mb-3 text-xs font-semibold text-[#153F32]">
                     Persyaratan Password:
                   </p>
 
                   <ul className="space-y-2 text-xs">
-                    <li
-                      className={
-                        passwordRequirements.minLength
-                          ? "text-green-700"
-                          : "text-gray-500"
-                      }
-                    >
-                      {passwordRequirements.minLength ? "✓" : "○"} Minimal
-                      8 karakter
+                    <li className={passwordRequirements.minLength ? "text-green-700" : "text-gray-500"}>
+                      {passwordRequirements.minLength ? "✓" : "○"} Minimal 8 karakter
                     </li>
 
-                    <li
-                      className={
-                        passwordRequirements.uppercase
-                          ? "text-green-700"
-                          : "text-gray-500"
-                      }
-                    >
-                      {passwordRequirements.uppercase ? "✓" : "○"} Minimal
-                      1 huruf besar (A-Z)
+                    <li className={passwordRequirements.uppercase ? "text-green-700" : "text-gray-500"}>
+                      {passwordRequirements.uppercase ? "✓" : "○"} Minimal 1 huruf besar (A-Z)
                     </li>
 
-                    <li
-                      className={
-                        passwordRequirements.number
-                          ? "text-green-700"
-                          : "text-gray-500"
-                      }
-                    >
-                      {passwordRequirements.number ? "✓" : "○"} Minimal
-                      1 angka (0-9)
+                    <li className={passwordRequirements.number ? "text-green-700" : "text-gray-500"}>
+                      {passwordRequirements.number ? "✓" : "○"} Minimal 1 angka (0-9)
                     </li>
 
-                    <li
-                      className={
-                        passwordRequirements.symbol
-                          ? "text-green-700"
-                          : "text-gray-500"
-                      }
-                    >
-                      {passwordRequirements.symbol ? "✓" : "○"} Minimal
-                      1 simbol (!@#$%&*)
+                    <li className={passwordRequirements.symbol ? "text-green-700" : "text-gray-500"}>
+                      {passwordRequirements.symbol ? "✓" : "○"} Minimal 1 simbol (!@#$%&*)
                     </li>
                   </ul>
                 </div>
@@ -834,9 +889,7 @@ export default function AnggotaDaftarPage() {
                   <input
                     id="confirmPassword"
                     name="confirmPassword"
-                    type={
-                      showConfirmPassword ? "text" : "password"
-                    }
+                    type={showConfirmPassword ? "text" : "password"}
                     value={formData.confirmPassword}
                     onChange={handleChange}
                     placeholder="Masukkan ulang password"

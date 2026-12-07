@@ -8,6 +8,10 @@ import {
   CheckCheck,
   Loader2,
   X,
+  Users,
+  CalendarDays,
+  HandHeart,
+  Info,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -35,7 +39,7 @@ export default function AdminNotificationBell() {
     (notification) => !notification.is_read
   ).length;
 
-  // Mengambil notifikasi admin
+  // Mengambil notifikasi berdasarkan akun yang sedang login
   const fetchNotifications = useCallback(async () => {
     try {
       const {
@@ -57,9 +61,7 @@ export default function AdminNotificationBell() {
         .order("created_at", { ascending: false })
         .limit(15);
 
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
       setNotifications((data || []) as Notification[]);
     } catch (error) {
@@ -84,7 +86,7 @@ export default function AdminNotificationBell() {
     };
   }, [fetchNotifications]);
 
-  // Supabase Realtime: menerima notifikasi baru secara langsung
+  // Supabase Realtime
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let cancelled = false;
@@ -97,15 +99,10 @@ export default function AdminNotificationBell() {
 
       if (error || !user || cancelled) {
         if (error) {
-          console.error(
-            "Gagal memeriksa sesi Realtime:",
-            error
-          );
+          console.error("Gagal memeriksa sesi Realtime:", error);
         }
         return;
       }
-
-      if (cancelled) return;
 
       channel = supabase
         .channel(`admin-notifications-${user.id}`)
@@ -195,7 +192,7 @@ export default function AdminNotificationBell() {
     }
   };
 
-  // Menandai seluruh notifikasi sebagai sudah dibaca
+  // Menandai semua notifikasi sebagai sudah dibaca
   const markAllAsRead = async () => {
     if (unreadCount === 0 || updating) return;
 
@@ -219,10 +216,7 @@ export default function AdminNotificationBell() {
         .eq("is_read", false);
 
       if (error) {
-        console.error(
-          "Gagal menandai semua notifikasi:",
-          error
-        );
+        console.error("Gagal menandai semua notifikasi:", error);
         return;
       }
 
@@ -242,7 +236,73 @@ export default function AdminNotificationBell() {
     }
   };
 
-  // Format tanggal
+  // Menentukan ikon berdasarkan jenis notifikasi
+  const getNotificationIcon = (notification: Notification) => {
+    const title = notification.title.toLowerCase();
+    const link = notification.link?.toLowerCase() || "";
+
+    if (
+      title.includes("anggota") ||
+      link.includes("anggota")
+    ) {
+      return <Users size={17} />;
+    }
+
+    if (
+      title.includes("agenda") ||
+      link.includes("agenda")
+    ) {
+      return <CalendarDays size={17} />;
+    }
+
+    if (
+      title.includes("donasi") ||
+      link.includes("donasi")
+    ) {
+      return <HandHeart size={17} />;
+    }
+
+    return <Info size={17} />;
+  };
+
+  // Warna ikon berdasarkan jenis notifikasi
+  const getNotificationColor = (notification: Notification) => {
+    if (notification.type === "success") {
+      return "bg-green-100 text-green-700";
+    }
+
+    if (notification.type === "danger") {
+      return "bg-red-100 text-red-700";
+    }
+
+    const title = notification.title.toLowerCase();
+    const link = notification.link?.toLowerCase() || "";
+
+    if (
+      title.includes("anggota") ||
+      link.includes("anggota")
+    ) {
+      return "bg-purple-100 text-purple-700";
+    }
+
+    if (
+      title.includes("agenda") ||
+      link.includes("agenda")
+    ) {
+      return "bg-blue-100 text-blue-700";
+    }
+
+    if (
+      title.includes("donasi") ||
+      link.includes("donasi")
+    ) {
+      return "bg-amber-100 text-amber-700";
+    }
+
+    return "bg-gray-100 text-gray-600";
+  };
+
+  // Format tanggal Indonesia
   const formatDate = (date: string) => {
     return new Intl.DateTimeFormat("id-ID", {
       day: "numeric",
@@ -255,6 +315,7 @@ export default function AdminNotificationBell() {
 
   return (
     <div className="relative">
+      {/* Tombol notifikasi */}
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
@@ -277,6 +338,7 @@ export default function AdminNotificationBell() {
 
       {open && (
         <>
+          {/* Overlay */}
           <button
             type="button"
             aria-label="Tutup notifikasi"
@@ -284,7 +346,9 @@ export default function AdminNotificationBell() {
             onClick={() => setOpen(false)}
           />
 
-          <div className="absolute right-0 top-12 z-50 w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl">
+          {/* Panel notifikasi */}
+          <div className="absolute right-0 top-12 z-50 w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl">
+            {/* Header */}
             <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
               <div>
                 <h3 className="text-sm font-bold text-gray-900">
@@ -305,7 +369,7 @@ export default function AdminNotificationBell() {
                     onClick={() => void markAllAsRead()}
                     disabled={updating}
                     title="Tandai semua dibaca"
-                    className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-red-600 disabled:opacity-50"
+                    className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-green-700 disabled:opacity-50"
                   >
                     {updating ? (
                       <Loader2
@@ -329,7 +393,8 @@ export default function AdminNotificationBell() {
               </div>
             </div>
 
-            <div className="max-h-[420px] overflow-y-auto">
+            {/* Daftar notifikasi */}
+            <div className="max-h-[440px] overflow-y-auto">
               {loading ? (
                 <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-500">
                   <Loader2
@@ -350,7 +415,8 @@ export default function AdminNotificationBell() {
                   </p>
 
                   <p className="mt-1 text-xs text-gray-400">
-                    Pemberitahuan aktivitas akan muncul di sini.
+                    Pemberitahuan aktivitas anggota, agenda,
+                    dan donasi akan muncul di sini.
                   </p>
                 </div>
               ) : (
@@ -363,21 +429,21 @@ export default function AdminNotificationBell() {
                     }
                     className={`w-full border-b border-gray-100 px-4 py-3 text-left transition hover:bg-gray-50 ${
                       !notification.is_read
-                        ? "bg-red-50/50"
+                        ? "bg-green-50/40"
                         : "bg-white"
                     }`}
                   >
                     <div className="flex items-start gap-3">
+                      {/* Ikon kategori */}
                       <span
-                        className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${
-                          notification.type === "success"
-                            ? "bg-green-500"
-                            : notification.type === "danger"
-                              ? "bg-red-500"
-                              : "bg-blue-500"
-                        }`}
-                      />
+                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${getNotificationColor(
+                          notification
+                        )}`}
+                      >
+                        {getNotificationIcon(notification)}
+                      </span>
 
+                      {/* Konten */}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <p
@@ -391,7 +457,7 @@ export default function AdminNotificationBell() {
                           </p>
 
                           {!notification.is_read && (
-                            <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-red-600" />
+                            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-600" />
                           )}
                         </div>
 
@@ -408,6 +474,15 @@ export default function AdminNotificationBell() {
                 ))
               )}
             </div>
+
+            {/* Footer */}
+            {notifications.length > 0 && (
+              <div className="border-t border-gray-100 bg-gray-50 px-4 py-2">
+                <p className="text-center text-[11px] text-gray-400">
+                  Menampilkan maksimal 15 notifikasi terbaru
+                </p>
+              </div>
+            )}
           </div>
         </>
       )}
