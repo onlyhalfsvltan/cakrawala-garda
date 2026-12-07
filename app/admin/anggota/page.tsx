@@ -5,7 +5,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import Link from "next/link";
@@ -259,9 +258,6 @@ export default function AdminAnggotaPage() {
   );
   const [adminInfoLoading, setAdminInfoLoading] = useState(true);
 
-  const [notificationOpen, setNotificationOpen] = useState(false);
-  const notificationRef = useRef<HTMLDivElement | null>(null);
-
   // Mencatat aktivitas administrator ke audit log.
   const recordAdminActivity = useCallback(
     async (action: string, description: string) => {
@@ -396,24 +392,6 @@ export default function AdminAnggotaPage() {
 
     return () => {
       active = false;
-    };
-  }, []);
-
-  // Menutup dropdown notifikasi saat klik di luar dropdown.
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        notificationRef.current &&
-        !notificationRef.current.contains(event.target as Node)
-      ) {
-        setNotificationOpen(false);
-      }
-    }
-
-    document.addEventListener("mousedown", handleClickOutside);
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
 
@@ -934,130 +912,29 @@ export default function AdminAnggotaPage() {
               </div>
             </div>
 
-            {/* NOTIFIKASI DAN PROFIL ADMIN */}
+            {/* ADMIN PROFILE */}
             <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
-              {/* NOTIFICATION BELL */}
-              <div className="relative" ref={notificationRef}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setNotificationOpen((previous) => !previous)
-                  }
-                  aria-label={`Notifikasi anggota, ${waitingCount} pendaftaran menunggu persetujuan`}
-                  aria-expanded={notificationOpen}
-                  aria-haspopup="dialog"
-                  className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5e8e2] bg-white text-[#153f32] transition hover:bg-[#f4f6f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32]"
-                >
-                  <Bell size={19} strokeWidth={1.9} />
-
-                  {waitingCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#f7f7f2] bg-red-600 px-1 text-[10px] font-bold text-white">
-                      {waitingCount > 9 ? "9+" : waitingCount}
-                    </span>
-                  )}
-                </button>
-
-                {notificationOpen && (
-                  <div
-                    role="dialog"
-                    aria-label="Ringkasan notifikasi anggota"
-                    className="absolute right-0 top-12 z-[70] w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#e5e8e2] bg-white shadow-xl"
-                  >
-                    <div className="border-b border-[#e5e8e2] bg-[#f8f9f6] px-4 py-4">
-                      <div className="flex items-center gap-2">
-                        <Bell size={17} className="text-[#153f32]" />
-                        <p className="text-sm font-bold text-[#153f32]">
-                          Notifikasi Anggota
-                        </p>
-                      </div>
-
-                      <p className="mt-1 text-xs leading-5 text-[#6b756f]">
-                        Ringkasan pendaftaran yang memerlukan perhatian administrator.
-                      </p>
-                    </div>
-
-                    <div className="space-y-3 p-4">
-                      <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
-                            <Clock3 size={17} />
-                          </span>
-
-                          <div>
-                            <p className="text-xs font-semibold text-amber-800">
-                              Menunggu Persetujuan
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-amber-700">
-                              Perlu ditinjau
-                            </p>
-                          </div>
-                        </div>
-
-                        <span className="text-xl font-bold tabular-nums text-amber-800">
-                          {loading ? "—" : waitingCount}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="rounded-xl bg-green-50 p-3">
-                          <p className="text-xs text-green-700">
-                            Anggota Aktif
-                          </p>
-                          <p className="mt-1 text-lg font-bold text-green-800">
-                            {loading ? "—" : activeCount}
-                          </p>
-                        </div>
-
-                        <div className="rounded-xl bg-red-50 p-3">
-                          <p className="text-xs text-red-700">
-                            Ditolak
-                          </p>
-                          <p className="mt-1 text-lg font-bold text-red-700">
-                            {loading ? "—" : rejectedCount}
-                          </p>
-                        </div>
-                      </div>
-
-                      <Link
-                        href="/admin/anggota"
-                        onClick={() => setNotificationOpen(false)}
-                        className="block rounded-xl bg-[#153f32] px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-[#102f26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
-                      >
-                        Lihat Data Anggota
-                      </Link>
-
-                      <p className="text-[11px] leading-5 text-[#8a948d]">
-                        Ringkasan berdasarkan data anggota yang sedang dimuat. Muat ulang daftar untuk memperbarui informasi.
-                      </p>
-                    </div>
-                  </div>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e5e8e2] bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]">
+                {adminAvatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={adminAvatarUrl}
+                    alt="Foto profil administrator"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  adminName.charAt(0).toUpperCase()
                 )}
               </div>
 
-              {/* ADMIN PROFILE */}
-              <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e5e8e2] bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]">
-                  {adminAvatarUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={adminAvatarUrl}
-                      alt="Foto profil administrator"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    adminName.charAt(0).toUpperCase()
-                  )}
-                </div>
+              <div className="hidden min-w-0 sm:block">
+                <p className="max-w-[160px] truncate text-sm font-bold text-[#153f32] md:max-w-[200px]">
+                  {adminInfoLoading ? "Memuat..." : adminName}
+                </p>
 
-                <div className="hidden min-w-0 sm:block">
-                  <p className="max-w-[160px] truncate text-sm font-bold text-[#153f32] md:max-w-[200px]">
-                    {adminInfoLoading ? "Memuat..." : adminName}
-                  </p>
-
-                  <p className="text-xs text-[#929b94]">
-                    {adminRole}
-                  </p>
-                </div>
+                <p className="text-xs text-[#929b94]">
+                  {adminRole}
+                </p>
               </div>
             </div>
           </header>

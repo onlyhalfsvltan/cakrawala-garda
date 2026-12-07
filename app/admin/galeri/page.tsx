@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -155,20 +154,14 @@ function getErrorMessage(error: unknown): string {
 function getStoragePath(imageUrl: string): string | null {
   try {
     const url = new URL(imageUrl);
-
-    const marker =
-      `/storage/v1/object/public/${BUCKET_NAME}/`;
-
+    const marker = `/storage/v1/object/public/${BUCKET_NAME}/`;
     const index = url.pathname.indexOf(marker);
 
     if (index === -1) {
       return null;
     }
 
-    const path = url.pathname.slice(
-      index + marker.length
-    );
-
+    const path = url.pathname.slice(index + marker.length);
     return path ? decodeURIComponent(path) : null;
   } catch {
     return null;
@@ -184,7 +177,8 @@ async function createCroppedImage(
 
   await new Promise<void>((resolve, reject) => {
     imageElement.onload = () => resolve();
-    imageElement.onerror = () => reject(new Error("Gambar tidak dapat dibaca untuk dipotong."));
+    imageElement.onerror = () =>
+      reject(new Error("Gambar tidak dapat dibaca untuk dipotong."));
     imageElement.src = imageSrc;
   });
 
@@ -193,6 +187,7 @@ async function createCroppedImage(
   canvas.height = Math.round(pixelCrop.height);
 
   const context = canvas.getContext("2d");
+
   if (!context) {
     throw new Error("Browser tidak mendukung proses pemotongan gambar.");
   }
@@ -211,13 +206,17 @@ async function createCroppedImage(
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      (result) => result ? resolve(result) : reject(new Error("Gagal menghasilkan gambar hasil crop.")),
+      (result) =>
+        result
+          ? resolve(result)
+          : reject(new Error("Gagal menghasilkan gambar hasil crop.")),
       "image/jpeg",
       0.92
     );
   });
 
   const baseName = originalFile.name.replace(/\.[^.]+$/, "") || "galeri";
+
   return new File([blob], `${baseName}-crop.jpg`, {
     type: "image/jpeg",
     lastModified: Date.now(),
@@ -227,10 +226,7 @@ async function createCroppedImage(
 export default function AdminGalleryPage() {
   const pathname = usePathname();
 
-  const supabase = useMemo(
-    () => createClient(),
-    []
-  );
+  const supabase = useMemo(() => createClient(), []);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -245,6 +241,7 @@ export default function AdminGalleryPage() {
 
   const [adminName, setAdminName] = useState("Administrator");
   const [adminRole, setAdminRole] = useState("Admin Yayasan");
+  const [adminAvatarUrl, setAdminAvatarUrl] = useState<string | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -254,7 +251,6 @@ export default function AdminGalleryPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imageError, setImageError] = useState("");
 
-  // State untuk editor crop gambar.
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [cropSource, setCropSource] = useState("");
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -273,8 +269,7 @@ export default function AdminGalleryPage() {
   const [applyingCrop, setApplyingCrop] = useState(false);
 
   const [search, setSearch] = useState("");
-  const [filterCategory, setFilterCategory] =
-    useState("Semua Kategori");
+  const [filterCategory, setFilterCategory] = useState("Semua Kategori");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -282,10 +277,7 @@ export default function AdminGalleryPage() {
   const imageRef = useRef("");
 
   const showNotification = useCallback(
-    (
-      message: string,
-      type: "success" | "error" = "success"
-    ) => {
+    (message: string, type: "success" | "error" = "success") => {
       setNotification(message);
       setNotificationType(type);
     },
@@ -322,10 +314,7 @@ export default function AdminGalleryPage() {
         );
       }
     } catch (error) {
-      console.error(
-        "Gagal mengirim aktivitas administrator:",
-        error
-      );
+      console.error("Gagal mengirim aktivitas administrator:", error);
     }
   };
 
@@ -344,10 +333,7 @@ export default function AdminGalleryPage() {
 
       setGallery((data ?? []) as GalleryItem[]);
     } catch (error) {
-      console.error(
-        "Gagal mengambil data galeri:",
-        error
-      );
+      console.error("Gagal mengambil data galeri:", error);
 
       showNotification(
         `Gagal mengambil data galeri: ${getErrorMessage(error)}`,
@@ -362,6 +348,7 @@ export default function AdminGalleryPage() {
     void fetchGallery();
   }, [fetchGallery]);
 
+  // Mengambil nama dan role administrator terbaru.
   useEffect(() => {
     let active = true;
 
@@ -390,9 +377,7 @@ export default function AdminGalleryPage() {
         );
 
         setAdminRole(
-          data.isSuperAdmin
-            ? "Super Admin"
-            : "Admin Yayasan"
+          data.isSuperAdmin ? "Super Admin" : "Admin Yayasan"
         );
       } catch (error) {
         console.error(
@@ -409,25 +394,69 @@ export default function AdminGalleryPage() {
     };
   }, []);
 
+  // Mengambil foto profil administrator yang sudah diperbarui.
+  useEffect(() => {
+    let active = true;
+
+    async function getAdminProfile() {
+      try {
+        const response = await fetch("/api/admin/profile", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          return;
+        }
+
+        const data = await response.json();
+
+        if (!active) {
+          return;
+        }
+
+        setAdminAvatarUrl(
+          typeof data.avatar_url === "string" && data.avatar_url.trim()
+            ? data.avatar_url.trim()
+            : null
+        );
+
+        if (
+          typeof data.full_name === "string" &&
+          data.full_name.trim()
+        ) {
+          setAdminName(data.full_name.trim());
+        }
+      } catch (error) {
+        console.error(
+          "Gagal mengambil profil administrator:",
+          error
+        );
+      }
+    }
+
+    void getAdminProfile();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (!notification) {
       return;
     }
 
-    const timeout = window.setTimeout(
-      () => setNotification(""),
-      6000
-    );
+    const timeout = window.setTimeout(() => setNotification(""), 6000);
 
     return () => window.clearTimeout(timeout);
   }, [notification]);
 
-  // Sinkronisasi URL preview agar cleanup selalu memakai URL terbaru.
   useEffect(() => {
     imageRef.current = image;
   }, [image]);
 
-  // Membersihkan blob URL ketika komponen dilepas.
   useEffect(() => {
     return () => {
       if (imageRef.current.startsWith("blob:")) {
@@ -444,6 +473,7 @@ export default function AdminGalleryPage() {
     if (imageRef.current.startsWith("blob:")) {
       URL.revokeObjectURL(imageRef.current);
     }
+
     if (cropSource) {
       URL.revokeObjectURL(cropSource);
     }
@@ -466,17 +496,14 @@ export default function AdminGalleryPage() {
     }
   }, [saving, cropSource]);
 
-  // Pengaturan aksesibilitas dan perilaku modal.
   useEffect(() => {
     if (!isModalOpen) {
       return;
     }
 
-    previousFocusRef.current =
-      document.activeElement as HTMLElement;
+    previousFocusRef.current = document.activeElement as HTMLElement;
 
     const previousOverflow = document.body.style.overflow;
-
     document.body.style.overflow = "hidden";
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -486,29 +513,21 @@ export default function AdminGalleryPage() {
     };
 
     window.addEventListener("keydown", handleKeyDown);
-
     modalRef.current?.focus();
 
     return () => {
       document.body.style.overflow = previousOverflow;
-
-      window.removeEventListener(
-        "keydown",
-        handleKeyDown
-      );
-
+      window.removeEventListener("keydown", handleKeyDown);
       previousFocusRef.current?.focus();
     };
   }, [isModalOpen, saving, closeModal]);
 
-  // Menutup sidebar dengan Escape dan mengunci scroll halaman.
   useEffect(() => {
     if (!sidebarOpen) {
       return;
     }
 
     const previousOverflow = document.body.style.overflow;
-
     document.body.style.overflow = "hidden";
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -521,19 +540,13 @@ export default function AdminGalleryPage() {
 
     return () => {
       document.body.style.overflow = previousOverflow;
-
-      window.removeEventListener(
-        "keydown",
-        handleKeyDown
-      );
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [sidebarOpen]);
 
   const publishedCount = useMemo(
     () =>
-      gallery.filter(
-        (item) => item.status === "Dipublikasikan"
-      ).length,
+      gallery.filter((item) => item.status === "Dipublikasikan").length,
     [gallery]
   );
 
@@ -541,17 +554,13 @@ export default function AdminGalleryPage() {
     const keyword = search.trim().toLocaleLowerCase("id-ID");
 
     return gallery.filter((item) => {
-      const title = (item.title ?? "")
-        .toLocaleLowerCase("id-ID");
-
+      const title = (item.title ?? "").toLocaleLowerCase("id-ID");
       const category = item.category ?? "";
 
       return (
         title.includes(keyword) &&
-        (
-          filterCategory === "Semua Kategori" ||
-          category === filterCategory
-        )
+        (filterCategory === "Semua Kategori" ||
+          category === filterCategory)
       );
     });
   }, [gallery, search, filterCategory]);
@@ -566,7 +575,10 @@ export default function AdminGalleryPage() {
 
   const resetForm = () => {
     revokePreview();
-    if (cropSource) URL.revokeObjectURL(cropSource);
+
+    if (cropSource) {
+      URL.revokeObjectURL(cropSource);
+    }
 
     setEditingId(null);
     setFormData(emptyForm);
@@ -598,7 +610,6 @@ export default function AdminGalleryPage() {
     }
 
     resetForm();
-
     setEditingId(item.id);
 
     setFormData({
@@ -608,18 +619,20 @@ export default function AdminGalleryPage() {
     });
 
     setImage(item.image_url ?? "");
-
     setIsModalOpen(true);
   };
 
-  const handleImageChange = (
-    event: ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+
+    if (!file) {
+      return;
+    }
 
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      setImageError("Format gambar yang didukung: JPG, PNG, WebP, dan AVIF.");
+      setImageError(
+        "Format gambar yang didukung: JPG, PNG, WebP, dan AVIF."
+      );
       event.target.value = "";
       return;
     }
@@ -632,13 +645,16 @@ export default function AdminGalleryPage() {
 
     const sourceUrl = URL.createObjectURL(file);
     const probe = new Image();
+
     probe.onload = () => {
       const ratio = probe.naturalWidth / probe.naturalHeight;
+
       if (Number.isFinite(ratio) && ratio > 0) {
         setOriginalAspect(ratio);
         setCropAspect(ratio);
       }
     };
+
     probe.src = sourceUrl;
 
     setCropSource(sourceUrl);
@@ -652,14 +668,25 @@ export default function AdminGalleryPage() {
   };
 
   const handleCropComplete = useCallback(
-    (_: unknown, croppedPixels: { x: number; y: number; width: number; height: number }) => {
+    (
+      _: unknown,
+      croppedPixels: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      }
+    ) => {
       setCroppedAreaPixels(croppedPixels);
     },
     []
   );
 
   const cancelCrop = () => {
-    if (cropSource) URL.revokeObjectURL(cropSource);
+    if (cropSource) {
+      URL.revokeObjectURL(cropSource);
+    }
+
     setCropSource("");
     setCropFile(null);
     setCroppedAreaPixels(null);
@@ -667,21 +694,33 @@ export default function AdminGalleryPage() {
   };
 
   const applyCrop = async () => {
-    if (!cropSource || !cropFile || !croppedAreaPixels || applyingCrop) return;
+    if (
+      !cropSource ||
+      !cropFile ||
+      !croppedAreaPixels ||
+      applyingCrop
+    ) {
+      return;
+    }
 
     setApplyingCrop(true);
+
     try {
       const croppedFile = await createCroppedImage(
         cropSource,
         croppedAreaPixels,
         cropFile
       );
+
       revokePreview();
+
       const previewUrl = URL.createObjectURL(croppedFile);
+
       imageRef.current = previewUrl;
       setSelectedFile(croppedFile);
       setImage(previewUrl);
       setImageError("");
+
       URL.revokeObjectURL(cropSource);
       setCropSource("");
       setCropFile(null);
@@ -707,10 +746,7 @@ export default function AdminGalleryPage() {
     }
   };
 
-  const uploadImage = async (
-    file: File,
-    userId: string
-  ) => {
+  const uploadImage = async (file: File, userId: string) => {
     const safeFileName =
       file.name
         .normalize("NFKD")
@@ -718,8 +754,7 @@ export default function AdminGalleryPage() {
         .replace(/-+/g, "-")
         .slice(-100) || "image";
 
-    const filePath =
-      `galeri/${userId}/${crypto.randomUUID()}-${safeFileName}`;
+    const filePath = `galeri/${userId}/${crypto.randomUUID()}-${safeFileName}`;
 
     const { data, error } = await supabase.storage
       .from(BUCKET_NAME)
@@ -746,13 +781,9 @@ export default function AdminGalleryPage() {
       .getPublicUrl(data.path);
 
     if (!publicUrlData?.publicUrl) {
-      await supabase.storage
-        .from(BUCKET_NAME)
-        .remove([data.path]);
+      await supabase.storage.from(BUCKET_NAME).remove([data.path]);
 
-      throw new Error(
-        "URL publik gambar tidak berhasil dibuat."
-      );
+      throw new Error("URL publik gambar tidak berhasil dibuat.");
     }
 
     return {
@@ -791,9 +822,7 @@ export default function AdminGalleryPage() {
     return true;
   };
 
-  const handleSubmit = async (
-    event: FormEvent<HTMLFormElement>
-  ) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (saving || busyId) {
@@ -803,19 +832,12 @@ export default function AdminGalleryPage() {
     const title = formData.title.trim();
 
     if (!title) {
-      showNotification(
-        "Judul foto wajib diisi.",
-        "error"
-      );
-
+      showNotification("Judul foto wajib diisi.", "error");
       return;
     }
 
     if (!image) {
-      setImageError(
-        "Silakan pilih foto terlebih dahulu."
-      );
-
+      setImageError("Silakan pilih foto terlebih dahulu.");
       return;
     }
 
@@ -845,11 +867,7 @@ export default function AdminGalleryPage() {
       let imageUrl = image;
 
       if (selectedFile) {
-        const uploaded = await uploadImage(
-          selectedFile,
-          user.id
-        );
-
+        const uploaded = await uploadImage(selectedFile, user.id);
         imageUrl = uploaded.url;
         uploadedImageUrl = uploaded.url;
       }
@@ -864,8 +882,7 @@ export default function AdminGalleryPage() {
           .update({
             title,
             category: formData.category,
-            description:
-              formData.description.trim() || null,
+            description: formData.description.trim() || null,
             image_url: imageUrl,
             updated_at: new Date().toISOString(),
           })
@@ -884,9 +901,7 @@ export default function AdminGalleryPage() {
           currentItem?.image_url &&
           currentItem.image_url !== imageUrl
         ) {
-          await removeStorageFile(
-            currentItem.image_url
-          );
+          await removeStorageFile(currentItem.image_url);
         }
 
         await recordAdminActivity(
@@ -894,21 +909,16 @@ export default function AdminGalleryPage() {
           `Memperbarui foto "${title}" dengan kategori ${formData.category}.`
         );
 
-        showNotification(
-          "Foto galeri berhasil diperbarui."
-        );
+        showNotification("Foto galeri berhasil diperbarui.");
       } else {
-        const { error } = await supabase
-          .from("galleries")
-          .insert({
-            title,
-            category: formData.category,
-            description:
-              formData.description.trim() || null,
-            image_url: imageUrl,
-            status: "Draft",
-            created_by: user.id,
-          });
+        const { error } = await supabase.from("galleries").insert({
+          title,
+          category: formData.category,
+          description: formData.description.trim() || null,
+          image_url: imageUrl,
+          status: "Draft",
+          created_by: user.id,
+        });
 
         if (error) {
           throw new Error(
@@ -923,32 +933,23 @@ export default function AdminGalleryPage() {
           `Menambahkan foto baru "${title}" dengan kategori ${formData.category} sebagai Draft.`
         );
 
-        showNotification(
-          "Foto berhasil ditambahkan sebagai Draft."
-        );
+        showNotification("Foto berhasil ditambahkan sebagai Draft.");
       }
 
-      // Tutup dan reset modal secara langsung setelah DB berhasil.
-      // Jangan memanggil closeModal() karena saving masih true.
       resetForm();
       setIsModalOpen(false);
 
       await fetchGallery();
     } catch (error) {
-      console.error(
-        "Gagal menyimpan galeri:",
-        error
-      );
+      console.error("Gagal menyimpan galeri:", error);
 
-      // Hapus file baru hanya jika database gagal menyimpan.
       if (uploadedImageUrl && !databaseSaved) {
         const path = getStoragePath(uploadedImageUrl);
 
         if (path) {
-          const { error: cleanupError } =
-            await supabase.storage
-              .from(BUCKET_NAME)
-              .remove([path]);
+          const { error: cleanupError } = await supabase.storage
+            .from(BUCKET_NAME)
+            .remove([path]);
 
           if (cleanupError) {
             console.error(
@@ -1014,10 +1015,7 @@ export default function AdminGalleryPage() {
           : "Foto berhasil dijadikan Draft."
       );
     } catch (error) {
-      console.error(
-        "Gagal mengubah status:",
-        error
-      );
+      console.error("Gagal mengubah status:", error);
 
       showNotification(
         `Gagal mengubah status: ${getErrorMessage(error)}`,
@@ -1059,21 +1057,14 @@ export default function AdminGalleryPage() {
       );
 
       setGallery((current) =>
-        current.filter(
-          (entry) => entry.id !== item.id
-        )
+        current.filter((entry) => entry.id !== item.id)
       );
 
       await removeStorageFile(item.image_url);
 
-      showNotification(
-        "Foto galeri berhasil dihapus."
-      );
+      showNotification("Foto galeri berhasil dihapus.");
     } catch (error) {
-      console.error(
-        "Gagal menghapus data galeri:",
-        error
-      );
+      console.error("Gagal menghapus data galeri:", error);
 
       showNotification(
         `Gagal menghapus foto: ${getErrorMessage(error)}`,
@@ -1102,16 +1093,13 @@ export default function AdminGalleryPage() {
         id="admin-sidebar"
         aria-label="Menu administrator"
         className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-[#102f26] text-white transition-transform duration-300 ${
-          sidebarOpen
-            ? "translate-x-0"
-            : "-translate-x-full"
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
         } lg:translate-x-0`}
       >
         <div className="border-b border-white/10 px-7 py-7">
           <p className="text-lg font-bold tracking-wide">
             CAKRAWALA GARDA
           </p>
-
           <p className="mt-1 text-xs text-white/55">
             Administrator Panel
           </p>
@@ -1136,9 +1124,7 @@ export default function AdminGalleryPage() {
                     <Link
                       key={item.href}
                       href={item.href}
-                      aria-current={
-                        active ? "page" : undefined
-                      }
+                      aria-current={active ? "page" : undefined}
                       onClick={() => setSidebarOpen(false)}
                       className={`flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d8b76a] ${
                         active
@@ -1146,11 +1132,7 @@ export default function AdminGalleryPage() {
                           : "text-white/75 hover:bg-white/10 hover:text-white"
                       }`}
                     >
-                      <Icon
-                        size={18}
-                        strokeWidth={1.9}
-                      />
-
+                      <Icon size={18} strokeWidth={1.9} />
                       <span>{item.label}</span>
                     </Link>
                   );
@@ -1176,10 +1158,7 @@ export default function AdminGalleryPage() {
               type="submit"
               className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-red-300 transition hover:bg-red-500/10 hover:text-red-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
             >
-              <span className="text-lg leading-none">
-                ↪
-              </span>
-
+              <span className="text-lg leading-none">↪</span>
               <span>Keluar dari Admin</span>
             </button>
           </form>
@@ -1216,19 +1195,28 @@ export default function AdminGalleryPage() {
               </div>
             </div>
 
+            {/* Profil administrator terbaru */}
             <div className="flex min-w-0 shrink-0 items-center gap-3">
-              <div
-                aria-label={`Administrator ${adminName}`}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]"
-              >
-                {adminInitial}
-              </div>
+              {adminAvatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={adminAvatarUrl}
+                  alt={`Foto profil ${adminName}`}
+                  className="h-10 w-10 shrink-0 rounded-full border border-[#e5e8e2] bg-white object-cover"
+                />
+              ) : (
+                <div
+                  aria-label={`Administrator ${adminName}`}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]"
+                >
+                  {adminInitial}
+                </div>
+              )}
 
               <div className="hidden min-w-0 sm:block">
                 <p className="max-w-[200px] truncate text-sm font-bold text-[#153f32]">
                   {adminName}
                 </p>
-
                 <p className="text-xs text-[#929b94]">
                   {adminRole}
                 </p>
@@ -1345,9 +1333,7 @@ export default function AdminGalleryPage() {
               <input
                 type="search"
                 value={search}
-                onChange={(event) =>
-                  setSearch(event.target.value)
-                }
+                onChange={(event) => setSearch(event.target.value)}
                 placeholder="Cari foto berdasarkan judul..."
                 aria-label="Cari foto berdasarkan judul"
                 className={`${inputClass} pl-11`}
@@ -1356,15 +1342,11 @@ export default function AdminGalleryPage() {
 
             <select
               value={filterCategory}
-              onChange={(event) =>
-                setFilterCategory(event.target.value)
-              }
+              onChange={(event) => setFilterCategory(event.target.value)}
               aria-label="Filter kategori galeri"
               className={`${inputClass} sm:max-w-[270px]`}
             >
-              <option value="Semua Kategori">
-                Semua Kategori
-              </option>
+              <option value="Semua Kategori">Semua Kategori</option>
 
               {categories.map((category) => (
                 <option key={category} value={category}>
@@ -1399,11 +1381,7 @@ export default function AdminGalleryPage() {
                   className="flex items-center justify-center gap-3 px-4 py-16 text-sm text-[#6b756f]"
                   role="status"
                 >
-                  <LoaderCircle
-                    size={18}
-                    className="animate-spin"
-                  />
-
+                  <LoaderCircle size={18} className="animate-spin" />
                   Memuat data galeri...
                 </div>
               ) : filteredGallery.length > 0 ? (
@@ -1431,7 +1409,6 @@ export default function AdminGalleryPage() {
                           ) : (
                             <div className="flex h-full flex-col items-center justify-center text-[#8a948d]">
                               <Images size={36} />
-
                               <span className="mt-2 text-xs">
                                 Foto belum tersedia
                               </span>
@@ -1466,9 +1443,7 @@ export default function AdminGalleryPage() {
                           <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[#edf0eb] pt-4">
                             <button
                               type="button"
-                              disabled={
-                                Boolean(busyId) || saving
-                              }
+                              disabled={Boolean(busyId) || saving}
                               onClick={() => openEditModal(item)}
                               className={`${buttonClass} min-h-10 rounded-lg bg-[#edf2ed] px-3 py-2 text-xs text-[#153f32] hover:bg-[#dfe9df]`}
                             >
@@ -1477,27 +1452,17 @@ export default function AdminGalleryPage() {
 
                             <button
                               type="button"
-                              disabled={
-                                Boolean(busyId) || saving
-                              }
-                              onClick={() =>
-                                void handleDelete(item)
-                              }
+                              disabled={Boolean(busyId) || saving}
+                              onClick={() => void handleDelete(item)}
                               className={`${buttonClass} min-h-10 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 hover:bg-red-100`}
                             >
-                              {itemBusy
-                                ? "Memproses..."
-                                : "Hapus"}
+                              {itemBusy ? "Memproses..." : "Hapus"}
                             </button>
 
                             <button
                               type="button"
-                              disabled={
-                                Boolean(busyId) || saving
-                              }
-                              onClick={() =>
-                                void toggleStatus(item)
-                              }
+                              disabled={Boolean(busyId) || saving}
+                              onClick={() => void toggleStatus(item)}
                               className={`${buttonClass} col-span-2 min-h-10 rounded-lg border border-[#dce4dc] bg-white px-3 py-2 text-xs text-[#526157] hover:border-[#153f32] hover:bg-[#f2f5f0] hover:text-[#153f32]`}
                             >
                               {itemBusy
@@ -1577,9 +1542,7 @@ export default function AdminGalleryPage() {
                   id="gallery-modal-title"
                   className="mt-2 text-xl font-bold text-[#153f32]"
                 >
-                  {editingId
-                    ? "Edit Foto Galeri"
-                    : "Tambah Foto Galeri"}
+                  {editingId ? "Edit Foto Galeri" : "Tambah Foto Galeri"}
                 </h2>
 
                 <p
@@ -1610,8 +1573,7 @@ export default function AdminGalleryPage() {
                   htmlFor="gallery-title"
                   className="mb-2 block text-sm font-semibold text-[#26332e]"
                 >
-                  Judul Foto{" "}
-                  <span className="text-red-600">*</span>
+                  Judul Foto <span className="text-red-600">*</span>
                 </label>
 
                 <input
@@ -1690,8 +1652,7 @@ export default function AdminGalleryPage() {
                   htmlFor="gallery-image"
                   className="mb-2 block text-sm font-semibold text-[#26332e]"
                 >
-                  Foto Galeri{" "}
-                  <span className="text-red-600">*</span>
+                  Foto Galeri <span className="text-red-600">*</span>
                 </label>
 
                 <input
@@ -1720,9 +1681,7 @@ export default function AdminGalleryPage() {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        fileInputRef.current?.click()
-                      }
+                      onClick={() => fileInputRef.current?.click()}
                       disabled={saving}
                       className={`${buttonClass} mt-4 min-h-10 bg-[#153f32] px-5 py-2 text-white hover:bg-[#102f26]`}
                     >
@@ -1749,9 +1708,7 @@ export default function AdminGalleryPage() {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        fileInputRef.current?.click()
-                      }
+                      onClick={() => fileInputRef.current?.click()}
                       disabled={saving}
                       className="absolute bottom-3 right-3 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-[#153f32] shadow-sm transition hover:bg-[#f2f4f0] disabled:opacity-50"
                     >
@@ -1761,10 +1718,7 @@ export default function AdminGalleryPage() {
                 )}
 
                 {imageError && (
-                  <p
-                    role="alert"
-                    className="mt-2 text-xs font-medium text-red-600"
-                  >
+                  <p role="alert" className="mt-2 text-xs font-medium text-red-600">
                     {imageError}
                   </p>
                 )}
@@ -1786,10 +1740,7 @@ export default function AdminGalleryPage() {
                   className={`${buttonClass} bg-[#153f32] text-white hover:bg-[#102f26]`}
                 >
                   {saving && (
-                    <LoaderCircle
-                      size={16}
-                      className="animate-spin"
-                    />
+                    <LoaderCircle size={16} className="animate-spin" />
                   )}
 
                   {saving
@@ -1814,10 +1765,25 @@ export default function AdminGalleryPage() {
           >
             <header className="flex items-center justify-between gap-4 border-b border-[#e5e8e2] px-5 py-4 sm:px-7">
               <div>
-                <h2 id="gallery-crop-title" className="font-bold text-[#153f32]">Sesuaikan Gambar</h2>
-                <p className="mt-1 text-xs text-[#6b756f]">Geser gambar dan atur zoom untuk menentukan area yang digunakan.</p>
+                <h2
+                  id="gallery-crop-title"
+                  className="font-bold text-[#153f32]"
+                >
+                  Sesuaikan Gambar
+                </h2>
+
+                <p className="mt-1 text-xs text-[#6b756f]">
+                  Geser gambar dan atur zoom untuk menentukan area yang digunakan.
+                </p>
               </div>
-              <button type="button" onClick={cancelCrop} disabled={applyingCrop} aria-label="Batalkan crop" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f2f4f0] text-[#6b756f] hover:bg-red-50 hover:text-red-600 disabled:opacity-50">
+
+              <button
+                type="button"
+                onClick={cancelCrop}
+                disabled={applyingCrop}
+                aria-label="Batalkan crop"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f2f4f0] text-[#6b756f] hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+              >
                 <X size={18} />
               </button>
             </header>
@@ -1838,7 +1804,10 @@ export default function AdminGalleryPage() {
 
             <div className="space-y-4 border-t border-[#e5e8e2] px-5 py-4 sm:px-7">
               <div>
-                <p className="mb-2 text-xs font-semibold text-[#526157]">Rasio gambar</p>
+                <p className="mb-2 text-xs font-semibold text-[#526157]">
+                  Rasio gambar
+                </p>
+
                 <div className="flex flex-wrap gap-2">
                   {[
                     { label: "Asli", value: originalAspect },
@@ -1851,20 +1820,29 @@ export default function AdminGalleryPage() {
                     { label: "16:9", value: 16 / 9 },
                   ].map((ratio) => {
                     const active = cropAspect === ratio.value;
+
                     return (
                       <button
                         key={ratio.label}
                         type="button"
                         onClick={() => setCropAspect(ratio.value)}
-                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${active ? "border-[#153f32] bg-[#153f32] text-white" : "border-[#dce4dc] bg-white text-[#526157] hover:border-[#153f32]"}`}
+                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                          active
+                            ? "border-[#153f32] bg-[#153f32] text-white"
+                            : "border-[#dce4dc] bg-white text-[#526157] hover:border-[#153f32]"
+                        }`}
                       >
                         {ratio.label}
                       </button>
                     );
                   })}
                 </div>
+
                 <div className="mt-3">
-                  <p className="mb-2 text-xs font-semibold text-[#526157]">Rasio custom (lebar : tinggi)</p>
+                  <p className="mb-2 text-xs font-semibold text-[#526157]">
+                    Rasio custom (lebar : tinggi)
+                  </p>
+
                   <div className="flex items-center gap-2">
                     <input
                       aria-label="Lebar rasio custom"
@@ -1873,13 +1851,19 @@ export default function AdminGalleryPage() {
                       max={100}
                       value={customAspectWidth}
                       onChange={(event) => {
-                        const value = Math.max(1, Math.min(100, Number(event.target.value) || 1));
+                        const value = Math.max(
+                          1,
+                          Math.min(100, Number(event.target.value) || 1)
+                        );
+
                         setCustomAspectWidth(value);
                         setCropAspect(value / customAspectHeight);
                       }}
                       className="w-20 rounded-lg border border-[#dce4dc] px-3 py-2 text-sm text-[#26332e] outline-none focus:border-[#153f32]"
                     />
+
                     <span className="text-sm text-[#8a948d]">:</span>
+
                     <input
                       aria-label="Tinggi rasio custom"
                       type="number"
@@ -1887,15 +1871,24 @@ export default function AdminGalleryPage() {
                       max={100}
                       value={customAspectHeight}
                       onChange={(event) => {
-                        const value = Math.max(1, Math.min(100, Number(event.target.value) || 1));
+                        const value = Math.max(
+                          1,
+                          Math.min(100, Number(event.target.value) || 1)
+                        );
+
                         setCustomAspectHeight(value);
                         setCropAspect(customAspectWidth / value);
                       }}
                       className="w-20 rounded-lg border border-[#dce4dc] px-3 py-2 text-sm text-[#26332e] outline-none focus:border-[#153f32]"
                     />
+
                     <button
                       type="button"
-                      onClick={() => setCropAspect(customAspectWidth / customAspectHeight)}
+                      onClick={() =>
+                        setCropAspect(
+                          customAspectWidth / customAspectHeight
+                        )
+                      }
                       className="rounded-lg bg-[#edf2ed] px-3 py-2 text-xs font-semibold text-[#153f32] hover:bg-[#dfe9df]"
                     >
                       Terapkan
@@ -1909,6 +1902,7 @@ export default function AdminGalleryPage() {
                   <label htmlFor="gallery-crop-zoom">Zoom</label>
                   <span>{zoom.toFixed(1)}x</span>
                 </div>
+
                 <input
                   id="gallery-crop-zoom"
                   type="range"
@@ -1916,15 +1910,33 @@ export default function AdminGalleryPage() {
                   max={3}
                   step={0.1}
                   value={zoom}
-                  onChange={(event) => setZoom(Number(event.target.value))}
+                  onChange={(event) =>
+                    setZoom(Number(event.target.value))
+                  }
                   className="w-full accent-[#153f32]"
                 />
               </div>
 
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <button type="button" onClick={cancelCrop} disabled={applyingCrop} className={`${buttonClass} border border-[#e5e8e2] text-[#59665e] hover:bg-[#f7f7f2]`}>Batal</button>
-                <button type="button" onClick={() => void applyCrop()} disabled={applyingCrop || !croppedAreaPixels} className={`${buttonClass} bg-[#153f32] text-white hover:bg-[#102f26]`}>
-                  {applyingCrop && <LoaderCircle size={16} className="animate-spin" />}
+                <button
+                  type="button"
+                  onClick={cancelCrop}
+                  disabled={applyingCrop}
+                  className={`${buttonClass} border border-[#e5e8e2] text-[#59665e] hover:bg-[#f7f7f2]`}
+                >
+                  Batal
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void applyCrop()}
+                  disabled={applyingCrop || !croppedAreaPixels}
+                  className={`${buttonClass} bg-[#153f32] text-white hover:bg-[#102f26]`}
+                >
+                  {applyingCrop && (
+                    <LoaderCircle size={16} className="animate-spin" />
+                  )}
+
                   {applyingCrop ? "Memproses..." : "Terapkan Crop"}
                 </button>
               </div>
