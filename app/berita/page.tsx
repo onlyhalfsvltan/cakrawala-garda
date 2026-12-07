@@ -25,20 +25,20 @@ export default function BeritaPage() {
   return (
     <main>
       {/* HERO */}
-      <section className="bg-[#153f32] py-24 text-white">
+      <section className="bg-[#153f32] px-5 py-20 text-white sm:px-6 sm:py-24 lg:py-28">
         <div className="container">
-          <p className="mb-5 text-sm font-bold uppercase tracking-[3px] text-[#d8b76a]">
+          <p className="mb-5 text-base font-bold uppercase tracking-[3px] text-[#d8b76a] sm:text-lg">
             Informasi dan Publikasi
           </p>
 
-          <h1 className="max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">
+          <h1 className="max-w-4xl text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
             Berita dan Informasi
-            <span className="block text-[#d8b76a]">
+            <span className="mt-1 block text-[#d8b76a]">
               Cakrawala Garda Indonesia
             </span>
           </h1>
 
-          <p className="mt-7 max-w-2xl text-base leading-8 text-white/75 sm:text-lg">
+          <p className="mt-8 max-w-3xl text-lg leading-8 text-white/80 sm:text-xl sm:leading-9">
             Ikuti berbagai informasi, cerita, dan perkembangan kegiatan
             Yayasan Cakrawala Garda Indonesia dalam mewujudkan kepedulian
             serta memberikan manfaat nyata bagi masyarakat.
@@ -47,18 +47,18 @@ export default function BeritaPage() {
       </section>
 
       {/* DAFTAR BERITA */}
-      <section className="bg-white py-20">
+      <section className="bg-white px-5 py-16 sm:px-6 sm:py-20 lg:py-24">
         <div className="container">
-          <div className="mb-12 max-w-2xl">
-            <p className="mb-3 text-sm font-bold uppercase tracking-[3px] text-[#b4934d]">
+          <div className="mb-12 max-w-3xl sm:mb-14">
+            <p className="mb-4 text-base font-bold uppercase tracking-[3px] text-[#b4934d] sm:text-lg">
               Kabar Terkini
             </p>
 
-            <h2 className="text-3xl font-bold text-[#153f32] sm:text-4xl">
+            <h2 className="text-3xl font-bold leading-tight text-[#153f32] sm:text-4xl lg:text-5xl">
               Berita dan Cerita Kami
             </h2>
 
-            <p className="mt-5 leading-8 text-gray-600">
+            <p className="mt-6 text-base leading-8 text-gray-600 sm:text-lg sm:leading-9">
               Berbagai informasi dan dokumentasi perjalanan kami dalam
               menjalankan program sosial, kemanusiaan, pendidikan,
               serta pemberdayaan masyarakat.
@@ -67,8 +67,10 @@ export default function BeritaPage() {
 
           <Suspense
             fallback={
-              <div className="py-16 text-center">
-                <p className="text-gray-500">Memuat berita...</p>
+              <div className="py-16 text-center sm:py-20">
+                <p className="text-base text-gray-500 sm:text-lg">
+                  Memuat berita...
+                </p>
               </div>
             }
           >
@@ -97,12 +99,12 @@ async function BeritaContent() {
     console.error("Gagal mengambil berita:", error.message);
 
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 px-6 py-10 text-center">
-        <p className="font-semibold text-red-700">
+      <div className="rounded-2xl border border-red-200 bg-red-50 px-6 py-12 text-center sm:py-14">
+        <p className="text-lg font-semibold text-red-700 sm:text-xl">
           Berita belum dapat dimuat.
         </p>
 
-        <p className="mt-2 text-sm text-red-600">
+        <p className="mt-3 text-base leading-7 text-red-600 sm:text-lg">
           Silakan coba kembali beberapa saat lagi.
         </p>
       </div>

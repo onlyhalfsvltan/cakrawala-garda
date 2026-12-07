@@ -58,7 +58,7 @@ export default function About() {
             </span>
           </h2>
 
-          <p className="mt-6 text-sm leading-7 text-[#6b756f] sm:mt-7 sm:text-base sm:leading-8">
+          <p className="mt-6 text-lg leading-8 text-[#6b756f] sm:mt-7 sm:text-xl sm:leading-9 lg:text-xl lg:leading-9">
             Yayasan Cakrawala Garda Indonesia telah menjalani berbagai
             program dan kegiatan dari awal terbentuk sebagai wujud
             komitmen dalam memberikan kontribusi nyata bagi masyarakat.
@@ -69,15 +69,15 @@ export default function About() {
           </p>
 
           {/* PARAGRAPH + INLINE BUTTON */}
-          <p className="mt-5 text-sm leading-7 text-[#6b756f] sm:mt-6 sm:text-base sm:leading-8">
+          <p className="mt-5 text-lg leading-8 text-[#6b756f] sm:mt-6 sm:text-xl sm:leading-9 lg:text-xl lg:leading-9">
             Dalam menjalankan visi dan misinya, Yayasan Cakrawala Garda
             Indonesia berlandaskan pada empat pilar utama, yaitu...{" "}
             <Link
               href="/program"
-              className="inline-flex items-center whitespace-nowrap rounded-md bg-[#153f32] px-4 py-2 text-sm font-semibold !text-white align-middle transition-colors hover:bg-[#2b7761] hover:!text-white focus:!text-white active:!text-white"
+              className="ml-1 inline-flex items-center whitespace-nowrap rounded-lg bg-[#153f32] px-5 py-3 text-lg font-semibold !text-white align-middle transition-all duration-300 hover:bg-[#2b7761] hover:shadow-lg hover:!text-white focus:!text-white active:!text-white sm:px-7 sm:py-3.5 sm:text-xl"
             >
               Selengkapnya
-              <span className="ml-2">→</span>
+              <span className="ml-2 text-xl sm:text-2xl">→</span>
             </Link>
           </p>
         </div>

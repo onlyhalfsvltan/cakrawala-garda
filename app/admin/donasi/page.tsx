@@ -210,7 +210,9 @@ export default function AdminDonationsPage() {
   const [adminName, setAdminName] = useState("Administrator");
   const [adminRole, setAdminRole] = useState("Admin Yayasan");
 
-  const [notification, setNotification] = useState("");
+  // Foto profil administrator.
+  const [adminAvatarUrl, setAdminAvatarUrl] = useState<string | null>(null);
+
   const [errorMessage, setErrorMessage] = useState("");
 
   const [loading, setLoading] = useState(true);
@@ -253,6 +255,43 @@ export default function AdminDonationsPage() {
     }
 
     void getAdminInfo();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Mengambil foto profil dari API administrator.
+  useEffect(() => {
+    let active = true;
+
+    async function getAdminProfile() {
+      try {
+        const response = await fetch("/api/admin/profile", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        if (active) {
+          const avatarUrl = data.profile?.avatar_url;
+
+          setAdminAvatarUrl(
+            typeof avatarUrl === "string" && avatarUrl.trim()
+              ? avatarUrl.trim()
+              : null
+          );
+        }
+      } catch (error) {
+        console.error("Gagal mengambil foto profil administrator:", error);
+      }
+    }
+
+    void getAdminProfile();
 
     return () => {
       active = false;
@@ -306,18 +345,6 @@ export default function AdminDonationsPage() {
   useEffect(() => {
     void fetchDonations();
   }, [fetchDonations]);
-
-  // Notifikasi otomatis menghilang.
-  useEffect(() => {
-    if (!notification) return;
-
-    const timeout = window.setTimeout(
-      () => setNotification(""),
-      5000
-    );
-
-    return () => window.clearTimeout(timeout);
-  }, [notification]);
 
   // Modal: Escape, penguncian scroll, dan pengembalian fokus.
   useEffect(() => {
@@ -473,7 +500,7 @@ export default function AdminDonationsPage() {
       (!selectedDonation.proof_path ||
         !selectedDonation.proof_signed_url)
     ) {
-      setNotification(
+      setErrorMessage(
         "Bukti pembayaran tidak tersedia. Donasi belum dapat diverifikasi."
       );
       return;
@@ -510,13 +537,6 @@ export default function AdminDonationsPage() {
           result.message || "Gagal memperbarui status donasi."
         );
       }
-
-      setNotification(
-        result.message ||
-          (status === "paid"
-            ? "Donasi berhasil diverifikasi."
-            : "Donasi berhasil ditolak.")
-      );
 
       setIsModalOpen(false);
       setSelectedDonation(null);
@@ -668,9 +688,19 @@ export default function AdminDonationsPage() {
               </div>
             </div>
 
+            {/* Profil administrator dengan foto profil terbaru */}
             <div className="flex min-w-0 shrink-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]">
-                {adminInitial}
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]">
+                {adminAvatarUrl ? (
+                  <img
+                    src={adminAvatarUrl}
+                    alt={`Foto profil ${adminName}`}
+                    className="h-full w-full object-cover"
+                    onError={() => setAdminAvatarUrl(null)}
+                  />
+                ) : (
+                  adminInitial
+                )}
               </div>
 
               <div className="hidden min-w-0 sm:block">
@@ -681,17 +711,6 @@ export default function AdminDonationsPage() {
               </div>
             </div>
           </header>
-
-          {/* Notifikasi */}
-          {notification && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="break-words rounded-xl border border-[#dce4dc] bg-white px-5 py-4 text-sm font-medium text-[#153f32] shadow-sm"
-            >
-              {notification}
-            </div>
-          )}
 
           {errorMessage && (
             <div

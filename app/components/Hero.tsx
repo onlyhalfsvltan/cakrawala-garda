@@ -130,6 +130,21 @@ export default function Hero() {
     }
   };
 
+  // BUTTON
+  const ActionButton = () => (
+    <Link
+      href={activeSlide.href}
+      draggable={false}
+      className="group inline-flex min-h-12 items-center gap-5 bg-[#d8b76a] px-6 py-3 text-sm font-semibold text-[#153f32] transition-colors hover:bg-[#e5c77f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#153f32]"
+    >
+      {activeSlide.button}
+
+      <span className="text-lg transition-transform group-hover:translate-x-1">
+        →
+      </span>
+    </Link>
+  );
+
   return (
     <section
       className="relative overflow-hidden bg-[#153f32] text-white"
@@ -147,7 +162,7 @@ export default function Hero() {
       <div className="container mx-auto px-5 sm:px-8 lg:px-10">
         {/* HERO CONTENT */}
         <div
-          className="flex min-h-[600px] select-none flex-col justify-center gap-10 py-12 sm:py-16 lg:min-h-[640px] lg:flex-row lg:items-center lg:gap-14 lg:py-20 xl:gap-20"
+          className="flex min-h-[600px] select-none flex-col justify-center gap-8 py-12 sm:gap-10 sm:py-16 lg:min-h-[640px] lg:flex-row lg:items-center lg:gap-14 lg:py-20 xl:gap-20"
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
@@ -183,18 +198,9 @@ export default function Hero() {
               {activeSlide.description}
             </p>
 
-            <div className="mt-8">
-              <Link
-                href={activeSlide.href}
-                draggable={false}
-                className="group inline-flex min-h-12 items-center gap-5 bg-[#d8b76a] px-6 py-3 text-sm font-semibold text-[#153f32] transition-colors hover:bg-[#e5c77f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#153f32]"
-              >
-                {activeSlide.button}
-
-                <span className="text-lg transition-transform group-hover:translate-x-1">
-                  →
-                </span>
-              </Link>
+            {/* BUTTON DESKTOP */}
+            <div className="mt-8 hidden lg:block">
+              <ActionButton />
             </div>
           </div>
 
@@ -216,6 +222,14 @@ export default function Hero() {
                 />
               </div>
             </div>
+          </div>
+
+          {/* BUTTON MOBILE & TABLET */}
+          <div
+            key={`mobile-button-${activeIndex}`}
+            className="flex w-full justify-center animate-[heroFade_0.45s_ease-out] lg:hidden"
+          >
+            <ActionButton />
           </div>
         </div>
 

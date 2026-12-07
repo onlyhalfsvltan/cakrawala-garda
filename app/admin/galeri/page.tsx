@@ -235,9 +235,7 @@ export default function AdminGalleryPage() {
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const [notification, setNotification] = useState("");
-  const [notificationType, setNotificationType] =
-    useState<"success" | "error">("success");
+  const [errorMessage, setErrorMessage] = useState("");
 
   const [adminName, setAdminName] = useState("Administrator");
   const [adminRole, setAdminRole] = useState("Admin Yayasan");
@@ -276,14 +274,6 @@ export default function AdminGalleryPage() {
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const imageRef = useRef("");
 
-  const showNotification = useCallback(
-    (message: string, type: "success" | "error" = "success") => {
-      setNotification(message);
-      setNotificationType(type);
-    },
-    []
-  );
-
   // Mencatat aktivitas administrator ke database.
   // Kegagalan pencatatan tidak membatalkan proses utama galeri.
   const recordAdminActivity = async (
@@ -320,6 +310,7 @@ export default function AdminGalleryPage() {
 
   const fetchGallery = useCallback(async () => {
     setLoading(true);
+    setErrorMessage("");
 
     try {
       const { data, error } = await supabase
@@ -335,14 +326,13 @@ export default function AdminGalleryPage() {
     } catch (error) {
       console.error("Gagal mengambil data galeri:", error);
 
-      showNotification(
-        `Gagal mengambil data galeri: ${getErrorMessage(error)}`,
-        "error"
+      setErrorMessage(
+        `Gagal mengambil data galeri: ${getErrorMessage(error)}`
       );
     } finally {
       setLoading(false);
     }
-  }, [showNotification, supabase]);
+  }, [supabase]);
 
   useEffect(() => {
     void fetchGallery();
@@ -442,16 +432,6 @@ export default function AdminGalleryPage() {
       active = false;
     };
   }, []);
-
-  useEffect(() => {
-    if (!notification) {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => setNotification(""), 6000);
-
-    return () => window.clearTimeout(timeout);
-  }, [notification]);
 
   useEffect(() => {
     imageRef.current = image;
@@ -600,6 +580,7 @@ export default function AdminGalleryPage() {
       return;
     }
 
+    setErrorMessage("");
     resetForm();
     setIsModalOpen(true);
   };
@@ -609,6 +590,7 @@ export default function AdminGalleryPage() {
       return;
     }
 
+    setErrorMessage("");
     resetForm();
     setEditingId(item.id);
 
@@ -811,9 +793,8 @@ export default function AdminGalleryPage() {
         getErrorMessage(error)
       );
 
-      showNotification(
-        `Data berhasil diproses, tetapi file gambar gagal dihapus: ${getErrorMessage(error)}`,
-        "error"
+      setErrorMessage(
+        `Data berhasil diproses, tetapi file gambar gagal dihapus: ${getErrorMessage(error)}`
       );
 
       return false;
@@ -832,7 +813,7 @@ export default function AdminGalleryPage() {
     const title = formData.title.trim();
 
     if (!title) {
-      showNotification("Judul foto wajib diisi.", "error");
+      setErrorMessage("Judul foto wajib diisi.");
       return;
     }
 
@@ -841,6 +822,7 @@ export default function AdminGalleryPage() {
       return;
     }
 
+    setErrorMessage("");
     setSaving(true);
 
     let uploadedImageUrl: string | null = null;
@@ -908,8 +890,6 @@ export default function AdminGalleryPage() {
           "Mengedit foto galeri",
           `Memperbarui foto "${title}" dengan kategori ${formData.category}.`
         );
-
-        showNotification("Foto galeri berhasil diperbarui.");
       } else {
         const { error } = await supabase.from("galleries").insert({
           title,
@@ -932,8 +912,6 @@ export default function AdminGalleryPage() {
           "Menambahkan foto galeri",
           `Menambahkan foto baru "${title}" dengan kategori ${formData.category} sebagai Draft.`
         );
-
-        showNotification("Foto berhasil ditambahkan sebagai Draft.");
       }
 
       resetForm();
@@ -960,9 +938,8 @@ export default function AdminGalleryPage() {
         }
       }
 
-      showNotification(
-        `Gagal menyimpan galeri: ${getErrorMessage(error)}`,
-        "error"
+      setErrorMessage(
+        `Gagal menyimpan galeri: ${getErrorMessage(error)}`
       );
     } finally {
       setSaving(false);
@@ -980,6 +957,7 @@ export default function AdminGalleryPage() {
         : "Dipublikasikan";
 
     setBusyId(item.id);
+    setErrorMessage("");
 
     try {
       const { error } = await supabase
@@ -1008,18 +986,11 @@ export default function AdminGalleryPage() {
             : entry
         )
       );
-
-      showNotification(
-        newStatus === "Dipublikasikan"
-          ? "Foto berhasil dipublikasikan."
-          : "Foto berhasil dijadikan Draft."
-      );
     } catch (error) {
       console.error("Gagal mengubah status:", error);
 
-      showNotification(
-        `Gagal mengubah status: ${getErrorMessage(error)}`,
-        "error"
+      setErrorMessage(
+        `Gagal mengubah status: ${getErrorMessage(error)}`
       );
     } finally {
       setBusyId(null);
@@ -1040,6 +1011,7 @@ export default function AdminGalleryPage() {
     }
 
     setBusyId(item.id);
+    setErrorMessage("");
 
     try {
       const { error } = await supabase
@@ -1061,14 +1033,11 @@ export default function AdminGalleryPage() {
       );
 
       await removeStorageFile(item.image_url);
-
-      showNotification("Foto galeri berhasil dihapus.");
     } catch (error) {
       console.error("Gagal menghapus data galeri:", error);
 
-      showNotification(
-        `Gagal menghapus foto: ${getErrorMessage(error)}`,
-        "error"
+      setErrorMessage(
+        `Gagal menghapus foto: ${getErrorMessage(error)}`
       );
     } finally {
       setBusyId(null);
@@ -1195,7 +1164,6 @@ export default function AdminGalleryPage() {
               </div>
             </div>
 
-            {/* Profil administrator terbaru */}
             <div className="flex min-w-0 shrink-0 items-center gap-3">
               {adminAvatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -1224,18 +1192,24 @@ export default function AdminGalleryPage() {
             </div>
           </header>
 
-          {notification && (
+          {errorMessage && (
             <div
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-              className={`break-words rounded-xl border px-5 py-4 text-sm font-medium shadow-sm ${
-                notificationType === "error"
-                  ? "border-red-200 bg-red-50 text-red-700"
-                  : "border-[#dce4dc] bg-white text-[#153f32]"
-              }`}
+              role="alert"
+              aria-live="assertive"
+              className="break-words rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-700"
             >
-              {notification}
+              <div className="flex items-start justify-between gap-3">
+                <p>{errorMessage}</p>
+
+                <button
+                  type="button"
+                  onClick={() => setErrorMessage("")}
+                  aria-label="Tutup pesan error"
+                  className="shrink-0 text-red-500 transition hover:text-red-700"
+                >
+                  <X size={17} />
+                </button>
+              </div>
             </div>
           )}
 
@@ -1718,7 +1692,10 @@ export default function AdminGalleryPage() {
                 )}
 
                 {imageError && (
-                  <p role="alert" className="mt-2 text-xs font-medium text-red-600">
+                  <p
+                    role="alert"
+                    className="mt-2 text-xs font-medium text-red-600"
+                  >
                     {imageError}
                   </p>
                 )}
