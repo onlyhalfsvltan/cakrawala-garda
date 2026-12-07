@@ -55,6 +55,23 @@ async function validateKtp(file: File): Promise<boolean> {
   return false;
 }
 
+function logStorageError(
+  label: string,
+  error: {
+    message: string;
+    name?: string;
+    statusCode?: string;
+    error?: string;
+  }
+) {
+  console.error(`[${label}]`, {
+    message: error.message,
+    name: error.name,
+    statusCode: error.statusCode,
+    error: error.error,
+  });
+}
+
 export async function POST(request: NextRequest) {
   let uploadedCvPath: string | null = null;
 
@@ -78,12 +95,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (
-      cv.size === 0 ||
-      cv.size > MAX_FILE_SIZE
-    ) {
+    if (cv.size === 0 || cv.size > MAX_FILE_SIZE) {
       return NextResponse.json(
-        { error: "Ukuran CV harus lebih dari 0 dan maksimal 5 MB." },
+        {
+          error: "Ukuran CV harus lebih dari 0 dan maksimal 5 MB.",
+        },
         { status: 400 }
       );
     }
@@ -107,12 +123,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (
-      ktp.size === 0 ||
-      ktp.size > MAX_FILE_SIZE
-    ) {
+    if (ktp.size === 0 || ktp.size > MAX_FILE_SIZE) {
       return NextResponse.json(
-        { error: "Ukuran KTP harus lebih dari 0 dan maksimal 5 MB." },
+        {
+          error: "Ukuran KTP harus lebih dari 0 dan maksimal 5 MB.",
+        },
         { status: 400 }
       );
     }
@@ -133,6 +148,7 @@ export async function POST(request: NextRequest) {
     const ktpExtension = ktp.name.split(".").pop()!.toLowerCase();
     const ktpPath = `pending/${crypto.randomUUID()}.${ktpExtension}`;
 
+    // LANGKAH 1: Upload CV
     const cvUpload = await supabase.storage
       .from("member-cvs")
       .upload(cvPath, cvBytes, {
@@ -142,16 +158,22 @@ export async function POST(request: NextRequest) {
       });
 
     if (cvUpload.error) {
-      console.error("CV upload error:", cvUpload.error);
+      logStorageError("CV UPLOAD ERROR", cvUpload.error);
 
       return NextResponse.json(
-        { error: "Gagal menyimpan CV. Silakan coba kembali." },
+        {
+          error: "Gagal menyimpan CV. Silakan coba kembali.",
+          ...(process.env.NODE_ENV === "development"
+            ? { debug: cvUpload.error.message }
+            : {}),
+        },
         { status: 500 }
       );
     }
 
     uploadedCvPath = cvPath;
 
+    // LANGKAH 2: Upload KTP
     const ktpBytes = new Uint8Array(await ktp.arrayBuffer());
 
     const ktpUpload = await supabase.storage
@@ -163,21 +185,31 @@ export async function POST(request: NextRequest) {
       });
 
     if (ktpUpload.error) {
-      console.error("KTP upload error:", ktpUpload.error);
+      logStorageError("KTP UPLOAD ERROR", ktpUpload.error);
 
       // Hapus CV jika upload KTP gagal.
-      await supabase.storage
+      const cleanup = await supabase.storage
         .from("member-cvs")
         .remove([cvPath]);
+
+      if (cleanup.error) {
+        console.error("CV CLEANUP ERROR:", cleanup.error);
+      }
 
       uploadedCvPath = null;
 
       return NextResponse.json(
-        { error: "Gagal menyimpan KTP. Silakan coba kembali." },
+        {
+          error: "Gagal menyimpan KTP. Silakan coba kembali.",
+          ...(process.env.NODE_ENV === "development"
+            ? { debug: ktpUpload.error.message }
+            : {}),
+        },
         { status: 500 }
       );
     }
 
+    // Kedua dokumen berhasil diunggah.
     return NextResponse.json({
       success: true,
       cvPath,
@@ -189,13 +221,27 @@ export async function POST(request: NextRequest) {
     if (uploadedCvPath) {
       const supabase = createAdminClient();
 
-      await supabase.storage
+      const cleanup = await supabase.storage
         .from("member-cvs")
         .remove([uploadedCvPath]);
+
+      if (cleanup.error) {
+        console.error("CV CLEANUP ERROR:", cleanup.error);
+      }
     }
 
     return NextResponse.json(
-      { error: "Terjadi kesalahan saat mengunggah dokumen." },
+      {
+        error: "Terjadi kesalahan saat mengunggah dokumen.",
+        ...(process.env.NODE_ENV === "development"
+          ? {
+              debug:
+                error instanceof Error
+                  ? error.message
+                  : String(error),
+            }
+          : {}),
+      },
       { status: 500 }
     );
   }
