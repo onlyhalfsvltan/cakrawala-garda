@@ -22,27 +22,22 @@ type GalleryItem = {
 
 export default function GaleriPage() {
   return (
-    <main className="flex-1 overflow-hidden">
-
-      {/* HERO */}
-      <section className="relative overflow-hidden bg-[#153f32] py-20 text-white sm:py-24 lg:py-28">
-        {/* Dekorasi background */}
-        <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full border border-white/10" />
-        <div className="pointer-events-none absolute -bottom-48 -left-32 h-[500px] w-[500px] rounded-full border border-white/10" />
-
-        <div className="container relative z-10">
-          <p className="mb-6 text-sm font-bold uppercase tracking-[3px] text-[#d8b76a] sm:text-base animate-in fade-in slide-in-from-bottom-4 duration-700">
+    <main className="flex-1">
+      {/* HERO - DISESUAIKAN DENGAN HALAMAN PROGRAM */}
+      <section className="bg-[#153f32] py-20 text-white sm:py-24 lg:py-28">
+        <div className="container">
+          <p className="mb-5 text-xs font-bold uppercase tracking-[3px] text-[#d8b76a] sm:text-sm animate-in fade-in slide-in-from-bottom-4 duration-700">
             Dokumentasi Perjalanan Yayasan Cakrawala Garda Indonesia
           </p>
 
-          <h1 className="max-w-4xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl md:text-6xl lg:text-7xl animate-in fade-in slide-in-from-bottom-6 duration-1000">
-            Setiap Momen,
-            <span className="mt-2 block text-[#d8b76a]">
+          <h1 className="max-w-3xl text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl animate-in fade-in slide-in-from-bottom-6 duration-1000">
+            Setiap Momen
+            <span className="block text-[#d8b76a]">
               Menyimpan Cerita
             </span>
           </h1>
 
-          <p className="mt-8 max-w-2xl text-lg leading-9 text-white/75 sm:text-xl sm:leading-10 animate-in fade-in slide-in-from-bottom-8 duration-[1200ms]">
+          <p className="mt-7 max-w-2xl text-lg leading-8 text-white/75 sm:text-xl sm:leading-9 animate-in fade-in slide-in-from-bottom-8 duration-[1200ms]">
             Melihat lebih dekat perjalanan, kebersamaan, dan
             berbagai aksi nyata Yayasan Cakrawala Garda Indonesia
             melalui dokumentasi kegiatan.
