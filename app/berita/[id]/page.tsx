@@ -118,39 +118,57 @@ export default async function DetailBeritaPage({ params }: Props) {
   }
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen overflow-hidden bg-white">
+
       {/* HERO */}
-      <section className="bg-[#153f32] py-16 text-white sm:py-20">
-        <div className="container">
+      <section className="relative overflow-hidden bg-[#153f32] py-16 text-white sm:py-20 lg:py-24">
+        {/* Dekorasi background */}
+        <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full border border-white/10" />
+        <div className="pointer-events-none absolute -bottom-48 -left-32 h-[500px] w-[500px] rounded-full border border-white/10" />
+
+        <div className="container relative z-10">
           <Link
             href="/berita"
-            className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-white/75 transition hover:text-[#d8b76a]"
+            className="mb-10 inline-flex items-center gap-3 text-base font-semibold text-white/75 transition-all duration-300 hover:gap-5 hover:text-[#d8b76a]"
           >
-            <span aria-hidden="true">←</span>
+            <span
+              aria-hidden="true"
+              className="text-xl transition-transform duration-300 group-hover:-translate-x-1"
+            >
+              ←
+            </span>
             Kembali ke Berita
           </Link>
 
-          <div className="max-w-4xl">
-            <span className="inline-block rounded-full bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#d8b76a]">
+          <div className="max-w-5xl animate-in fade-in slide-in-from-bottom-8 duration-1000">
+            <span className="inline-block rounded-full border border-[#d8b76a]/30 bg-white/10 px-5 py-2.5 text-sm font-bold uppercase tracking-widest text-[#d8b76a]">
               {article.category}
             </span>
 
-            <h1 className="mt-6 text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl">
+            <h1 className="mt-7 text-3xl font-bold leading-tight tracking-tight sm:text-4xl md:text-5xl lg:text-6xl lg:leading-[1.15]">
               {article.title}
             </h1>
 
-            <div className="mt-7 space-y-2 text-sm text-white/65">
+            <div className="mt-9 flex flex-col gap-3 border-t border-white/15 pt-7 text-sm leading-7 text-white/70 sm:text-base">
               <p>
-                Tanggal artikel: {formatDate(article.date)}
+                <span className="font-semibold text-white/90">
+                  Tanggal artikel:
+                </span>{" "}
+                {formatDate(article.date)}
               </p>
 
               <p>
-                Dipublikasikan: {formatDateTime(article.published_at)}
+                <span className="font-semibold text-white/90">
+                  Dipublikasikan:
+                </span>{" "}
+                {formatDateTime(article.published_at)}
               </p>
 
               {article.updated_at && (
                 <p>
-                  Terakhir diperbarui:{" "}
+                  <span className="font-semibold text-white/90">
+                    Terakhir diperbarui:
+                  </span>{" "}
                   {formatDateTime(article.updated_at)}
                 </p>
               )}
@@ -160,81 +178,90 @@ export default async function DetailBeritaPage({ params }: Props) {
       </section>
 
       {/* ISI ARTIKEL */}
-      <section className="py-14 sm:py-20">
+      <section className="py-14 sm:py-20 lg:py-24">
         <div className="container">
           <article className="mx-auto max-w-4xl">
 
             {/* 1. FOTO UTAMA */}
             {article.image_url && (
-              <div className="mb-10 overflow-hidden rounded-2xl bg-gray-100">
+              <div className="group mb-12 overflow-hidden rounded-2xl bg-gray-100 shadow-lg animate-in fade-in zoom-in-95 duration-1000">
                 <img
                   src={article.image_url}
                   alt={article.title}
-                  className="max-h-[600px] w-full object-cover"
                   fetchPriority="high"
+                  className="max-h-[650px] w-full object-cover transition-transform duration-[1500ms] ease-out group-hover:scale-[1.035] motion-reduce:transition-none"
                 />
               </div>
             )}
 
             {/* 2. RINGKASAN BERITA */}
             {article.excerpt?.trim() && (
-              <p className="mb-8 border-l-4 border-[#d8b76a] bg-gray-50 px-6 py-5 text-lg font-medium leading-8 text-gray-700">
-                {article.excerpt}
-              </p>
+              <div className="mb-12 animate-in fade-in slide-in-from-bottom-6 duration-1000">
+                <div className="rounded-r-2xl border-l-[5px] border-[#d8b76a] bg-[#f7f7f2] px-6 py-7 shadow-sm sm:px-9 sm:py-9">
+                  <p className="text-lg font-semibold leading-9 text-[#34443b] sm:text-xl sm:leading-10">
+                    {article.excerpt}
+                  </p>
+                </div>
+              </div>
             )}
 
             {/* 3. ISI BERITA UTAMA */}
             {article.content?.trim() && (
-              <div className="whitespace-pre-line break-words text-base leading-8 text-gray-700">
+              <div className="animate-in fade-in slide-in-from-bottom-6 duration-1000 whitespace-pre-line break-words text-[17px] leading-[2.1] text-gray-700 sm:text-lg sm:leading-[2.15] lg:text-[19px]">
                 {article.content}
               </div>
             )}
 
             {/* 4. FOTO TAMBAHAN */}
             {article.image_url_2 && (
-              <div className="my-10 overflow-hidden rounded-2xl bg-gray-100">
+              <div className="group my-14 overflow-hidden rounded-2xl bg-gray-100 shadow-md animate-in fade-in slide-in-from-bottom-8 duration-1000">
                 <img
                   src={article.image_url_2}
                   alt={`${article.title} - Foto tambahan`}
                   loading="lazy"
-                  className="max-h-[550px] w-full object-cover"
+                  className="max-h-[600px] w-full object-cover transition-transform duration-[1500ms] ease-out group-hover:scale-[1.035] motion-reduce:transition-none"
                 />
               </div>
             )}
 
             {/* 5. ISI BERITA 1 */}
             {article.content_1?.trim() && (
-              <div className="whitespace-pre-line break-words text-base leading-8 text-gray-700">
+              <div className="animate-in fade-in slide-in-from-bottom-6 duration-1000 whitespace-pre-line break-words text-[17px] leading-[2.1] text-gray-700 sm:text-lg sm:leading-[2.15] lg:text-[19px]">
                 {article.content_1}
               </div>
             )}
 
             {/* 6. FOTO TAMBAHAN 1 */}
             {article.image_url_3 && (
-              <div className="my-10 overflow-hidden rounded-2xl bg-gray-100">
+              <div className="group my-14 overflow-hidden rounded-2xl bg-gray-100 shadow-md animate-in fade-in slide-in-from-bottom-8 duration-1000">
                 <img
                   src={article.image_url_3}
                   alt={`${article.title} - Foto tambahan 1`}
                   loading="lazy"
-                  className="max-h-[550px] w-full object-cover"
+                  className="max-h-[600px] w-full object-cover transition-transform duration-[1500ms] ease-out group-hover:scale-[1.035] motion-reduce:transition-none"
                 />
               </div>
             )}
 
             {/* 7. ISI BERITA 2 */}
             {article.content_2?.trim() && (
-              <div className="whitespace-pre-line break-words text-base leading-8 text-gray-700">
+              <div className="animate-in fade-in slide-in-from-bottom-6 duration-1000 whitespace-pre-line break-words text-[17px] leading-[2.1] text-gray-700 sm:text-lg sm:leading-[2.15] lg:text-[19px]">
                 {article.content_2}
               </div>
             )}
 
             {/* 8. TOMBOL KEMBALI */}
-            <div className="mt-14 border-t border-gray-200 pt-8">
+            <div className="mt-16 border-t border-gray-200 pt-9">
               <Link
                 href="/berita"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#153f32] px-6 py-3 text-sm font-semibold !text-white transition hover:bg-[#205744]"
+                className="group inline-flex items-center gap-3 rounded-xl bg-[#153f32] px-7 py-4 text-base font-bold !text-white shadow-md transition-all duration-500 hover:-translate-y-1 hover:gap-5 hover:bg-[#205744] hover:shadow-xl"
               >
-                <span aria-hidden="true">←</span>
+                <span
+                  aria-hidden="true"
+                  className="text-xl transition-transform duration-300 group-hover:-translate-x-1"
+                >
+                  ←
+                </span>
                 Kembali ke Semua Berita
               </Link>
             </div>

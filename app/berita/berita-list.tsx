@@ -62,7 +62,7 @@ export default function BeritaList({ articles }: Props) {
           observer.unobserve(entry.target);
         }
       },
-      { threshold: 0.1 }
+      { threshold: 0.08, rootMargin: "0px 0px -40px 0px" }
     );
 
     observer.observe(grid);
@@ -103,11 +103,11 @@ export default function BeritaList({ articles }: Props) {
   return (
     <>
       {/* PENCARIAN DAN PENGURUTAN */}
-      <div className="mb-10 grid gap-4 md:grid-cols-[1fr_240px]">
+      <div className="mb-12 grid gap-5 md:grid-cols-[1fr_280px]">
         <div>
           <label
             htmlFor="search-berita"
-            className="mb-2 block text-sm font-semibold text-[#153f32]"
+            className="mb-3 block text-base font-bold text-[#153f32] sm:text-lg"
           >
             Cari Artikel Berita
           </label>
@@ -120,7 +120,7 @@ export default function BeritaList({ articles }: Props) {
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
-                className="h-5 w-5"
+                className="h-6 w-6"
                 aria-hidden="true"
               >
                 <circle cx="11" cy="11" r="8" />
@@ -134,7 +134,7 @@ export default function BeritaList({ articles }: Props) {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Cari judul, kategori, atau isi ringkasan..."
-              className="w-full rounded-xl border border-gray-200 bg-white py-3.5 pl-12 pr-4 text-sm text-gray-700 outline-none transition placeholder:text-gray-400 focus:border-[#153f32] focus:ring-2 focus:ring-[#153f32]/10"
+              className="w-full rounded-xl border border-gray-200 bg-white py-4 pl-12 pr-4 text-base text-gray-700 outline-none transition-all duration-300 placeholder:text-gray-400 focus:border-[#153f32] focus:ring-4 focus:ring-[#153f32]/10"
             />
           </div>
         </div>
@@ -142,7 +142,7 @@ export default function BeritaList({ articles }: Props) {
         <div>
           <label
             htmlFor="sort-berita"
-            className="mb-2 block text-sm font-semibold text-[#153f32]"
+            className="mb-3 block text-base font-bold text-[#153f32] sm:text-lg"
           >
             Urutkan Berita
           </label>
@@ -153,7 +153,7 @@ export default function BeritaList({ articles }: Props) {
             onChange={(event) =>
               setSortOrder(event.target.value as "terbaru" | "terlama")
             }
-            className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3.5 text-sm text-gray-700 outline-none transition focus:border-[#153f32] focus:ring-2 focus:ring-[#153f32]/10"
+            className="w-full rounded-xl border border-gray-200 bg-white px-4 py-4 text-base text-gray-700 outline-none transition-all duration-300 focus:border-[#153f32] focus:ring-4 focus:ring-[#153f32]/10"
           >
             <option value="terbaru">Tanggal Publikasi Terbaru</option>
             <option value="terlama">Tanggal Publikasi Terlama</option>
@@ -162,10 +162,10 @@ export default function BeritaList({ articles }: Props) {
       </div>
 
       {/* INFORMASI HASIL */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-gray-500">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <p className="text-base text-gray-500 sm:text-lg">
           Menampilkan{" "}
-          <span className="font-semibold text-[#153f32]">
+          <span className="font-bold text-[#153f32]">
             {filteredArticles.length}
           </span>{" "}
           dari {articles.length} berita
@@ -175,7 +175,7 @@ export default function BeritaList({ articles }: Props) {
           <button
             type="button"
             onClick={() => setSearch("")}
-            className="text-sm font-semibold text-[#153f32] transition hover:text-[#b4934d]"
+            className="text-base font-bold text-[#153f32] transition-colors duration-300 hover:text-[#b4934d]"
           >
             Hapus pencarian
           </button>
@@ -184,14 +184,14 @@ export default function BeritaList({ articles }: Props) {
 
       {/* DAFTAR BERITA */}
       {filteredArticles.length === 0 ? (
-        <div className="rounded-2xl border border-gray-200 bg-gray-50 px-6 py-16 text-center">
-          <div className="mb-5 text-5xl">🔎</div>
+        <div className="animate-in fade-in slide-in-from-bottom-6 duration-700 rounded-2xl border border-gray-200 bg-gray-50 px-6 py-20 text-center">
+          <div className="mb-6 text-6xl">🔎</div>
 
-          <h3 className="text-xl font-bold text-[#153f32]">
+          <h3 className="text-2xl font-bold text-[#153f32] sm:text-3xl">
             Berita Tidak Ditemukan
           </h3>
 
-          <p className="mx-auto mt-3 max-w-md leading-7 text-gray-500">
+          <p className="mx-auto mt-4 max-w-lg text-base leading-8 text-gray-500 sm:text-lg">
             {search
               ? `Tidak ditemukan berita yang sesuai dengan pencarian "${search}". Coba gunakan kata kunci lainnya.`
               : "Belum ada berita yang dipublikasikan."}
@@ -201,7 +201,7 @@ export default function BeritaList({ articles }: Props) {
             <button
               type="button"
               onClick={() => setSearch("")}
-              className="mt-6 rounded-lg bg-[#153f32] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#205744]"
+              className="mt-7 rounded-xl bg-[#153f32] px-7 py-3.5 text-base font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-[#205744] hover:shadow-lg"
             >
               Tampilkan Semua Berita
             </button>
@@ -210,79 +210,92 @@ export default function BeritaList({ articles }: Props) {
       ) : (
         <div
           ref={gridRef}
-          className="grid gap-8 md:grid-cols-2 lg:grid-cols-3"
+          className="grid grid-cols-1 gap-7 sm:grid-cols-2 sm:gap-8 lg:grid-cols-3 lg:gap-9"
         >
           {filteredArticles.map((item, index) => (
             <article
               key={item.id}
               style={{
                 transitionDelay: isVisible
-                  ? `${(index % 6) * 120}ms`
+                  ? `${(index % 9) * 160}ms`
                   : "0ms",
               }}
-              className={`group overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-all duration-700 ease-out hover:-translate-y-1 hover:shadow-xl motion-reduce:transition-none ${
+              className={`group overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-[opacity,transform,box-shadow] duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-2 hover:shadow-2xl motion-reduce:transform-none motion-reduce:transition-none ${
                 isVisible
-                  ? "translate-y-0 opacity-100"
-                  : "translate-y-10 opacity-0"
+                  ? "translate-y-0 scale-100 opacity-100"
+                  : "translate-y-14 scale-[0.97] opacity-0"
               }`}
             >
               <Link
                 href={`/berita/${item.id}`}
-                className="block"
+                className="block h-full"
                 aria-label={`Baca berita ${item.title}`}
               >
+                {/* GAMBAR BERITA */}
                 <div className="relative aspect-[16/10] overflow-hidden bg-gray-100">
                   {item.image_url ? (
                     <img
                       src={item.image_url}
                       alt={item.title}
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-110 motion-reduce:transition-none"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-[#153f32]">
-                      <span className="text-5xl">📰</span>
+                    <div className="flex h-full w-full items-center justify-center bg-[#153f32] transition-colors duration-500 group-hover:bg-[#205744]">
+                      <span className="text-6xl transition-transform duration-700 group-hover:scale-110">
+                        📰
+                      </span>
                     </div>
                   )}
+
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent opacity-0 transition-opacity duration-700 group-hover:opacity-100" />
                 </div>
 
-                <div className="p-6">
-                  <div className="mb-4 flex flex-wrap items-center gap-3 text-xs">
-                    <span className="rounded-full bg-[#153f32]/10 px-3 py-1.5 font-semibold text-[#153f32]">
-                      {item.category}
-                    </span>
+                
+{/* KONTEN BERITA */}
+<div className="flex min-h-[360px] flex-col p-5 sm:min-h-[390px] sm:p-6 lg:p-7">
+  <div className="mb-5 flex flex-wrap items-center gap-3 text-sm">
+    <span className="rounded-full bg-[#153f32]/10 px-4 py-2 text-sm font-bold text-[#153f32] transition-colors duration-300 group-hover:bg-[#153f32] group-hover:text-white">
+      {item.category}
+    </span>
 
-                    <span className="text-gray-400">
-                      {formatDate(item.date)}
-                    </span>
-                  </div>
+    <span className="text-sm text-gray-400">
+      {formatDate(item.date)}
+    </span>
+  </div>
 
-                  <h3 className="line-clamp-2 text-xl font-bold leading-snug text-[#153f32] transition group-hover:text-[#b4934d]">
-                    {item.title}
-                  </h3>
+  <h3 className="line-clamp-2 text-xl font-bold leading-snug text-[#153f32] transition-colors duration-300 group-hover:text-[#b4934d] sm:text-2xl">
+    {item.title}
+  </h3>
 
-                  {item.excerpt?.trim() && (
-                    <p className="mt-3 line-clamp-3 text-sm leading-7 text-gray-600">
-                      {item.excerpt}
-                    </p>
-                  )}
+  {item.excerpt?.trim() && (
+    <p className="mt-4 line-clamp-3 text-base leading-8 text-gray-600">
+      {item.excerpt}
+    </p>
+  )}
 
-                  <div className="mt-5 border-t border-gray-100 pt-4">
-                    <p className="text-xs text-gray-400">
-                      Dipublikasikan
-                    </p>
+  <div className="mt-auto pt-6">
+    <div className="border-t border-gray-100 pt-5">
+      <p className="text-sm font-medium text-gray-400">
+        Dipublikasikan
+      </p>
 
-                    <p className="mt-1 text-xs font-medium text-gray-600">
-                      {formatDateTime(item.published_at)}
-                    </p>
-                  </div>
+      <p className="mt-2 text-sm font-semibold leading-6 text-gray-600">
+        {formatDateTime(item.published_at)}
+      </p>
+    </div>
 
-                  <div className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#153f32]">
-                    Baca Selengkapnya
-                    <span className="transition group-hover:translate-x-1">
-                      →
-                    </span>
-                  </div>
-                </div>
+    {/* BACA SELENGKAPNYA */}
+    <div className="mt-6 flex items-center justify-between">
+      <span className="inline-flex items-center gap-3 text-base font-bold text-[#153f32] transition-all duration-300 group-hover:gap-5 group-hover:text-[#b4934d]">
+        Baca Selengkapnya
+        <span className="text-xl transition-transform duration-300 group-hover:translate-x-2">
+          →
+        </span>
+      </span>
+    </div>
+  </div>
+</div>
               </Link>
             </article>
           ))}
