@@ -103,6 +103,7 @@ export async function GET() {
         status,
         admin_notes,
         reviewed_at,
+        approved_at,
         created_at
       `)
       .order("created_at", { ascending: false });

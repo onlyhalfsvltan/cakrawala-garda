@@ -1,7 +1,14 @@
-
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import {
+  LayoutDashboard,
+  UserRound,
+  BookOpen,
+  CalendarDays,
+  LogOut,
+} from "lucide-react";
+
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import NotificationBell from "@/app/anggota/dashboard/NotificationBell";
@@ -14,10 +21,26 @@ export const metadata = {
 export const instant = false;
 
 const menuItems = [
-  { label: "Dashboard", href: "/anggota/dashboard", icon: "⌂" },
-  { label: "Profil Saya", href: "/anggota/profil", icon: "♙" },
-  { label: "Program Yayasan", href: "/program", icon: "▤" },
-  { label: "Agenda Yayasan", href: "/agenda", icon: "▣" },
+  {
+    label: "Dashboard",
+    href: "/anggota/dashboard",
+    icon: LayoutDashboard,
+  },
+  {
+    label: "Profil Saya",
+    href: "/anggota/profil",
+    icon: UserRound,
+  },
+  {
+    label: "Program Yayasan",
+    href: "/program",
+    icon: BookOpen,
+  },
+  {
+    label: "Agenda Yayasan",
+    href: "/agenda",
+    icon: CalendarDays,
+  },
 ];
 
 function formatDate(date: string | null) {
@@ -34,6 +57,20 @@ function formatDate(date: string | null) {
   }).format(new Date(year, month - 1, day));
 }
 
+function getInitials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+
+  if (words.length === 0) return "A";
+
+  if (words.length === 1) {
+    return words[0].charAt(0).toUpperCase();
+  }
+
+  return (
+    words[0].charAt(0) + words[1].charAt(0)
+  ).toUpperCase();
+}
+
 function ProfileItem({
   label,
   value,
@@ -44,6 +81,7 @@ function ProfileItem({
   return (
     <div className="border-b border-[#e5e8e2] py-4 last:border-0">
       <p className="text-xs font-medium text-[#8a938d]">{label}</p>
+
       <p className="mt-2 break-words text-sm font-semibold text-[#26332e]">
         {value?.trim() || "Belum diisi"}
       </p>
@@ -54,7 +92,6 @@ function ProfileItem({
 export default async function MemberProfilePage() {
   await connection();
 
-  // Client untuk autentikasi anggota.
   const supabase = await createClient();
 
   const {
@@ -140,12 +177,13 @@ export default async function MemberProfilePage() {
   const name =
     profile?.full_name || user.user_metadata?.full_name || "Anggota";
 
-  const initial = name.trim().charAt(0).toUpperCase() || "A";
+  const initials = getInitials(name);
 
   return (
     <main className="min-h-screen bg-[#F7F7F2] lg:flex">
       {/* SIDEBAR DESKTOP */}
       <aside className="hidden w-[270px] shrink-0 flex-col bg-[#153F32] text-white lg:sticky lg:top-0 lg:flex lg:h-screen">
+        {/* LOGO / NAMA YAYASAN */}
         <div className="border-b border-white/10 px-7 py-8">
           <p className="text-xs font-semibold tracking-[0.25em] text-[#D8B76A]">
             YAYASAN
@@ -154,21 +192,20 @@ export default async function MemberProfilePage() {
           <h1 className="mt-2 text-xl font-bold leading-snug">
             CAKRAWALA GARDA INDONESIA
           </h1>
-
-          <p className="mt-2 text-xs text-white/60">
-            Member Portal
-          </p>
         </div>
 
+        {/* LABEL MENU */}
         <div className="px-6 pb-2 pt-7">
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">
             Menu Utama
           </p>
         </div>
 
+        {/* NAVIGASI */}
         <nav className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4">
           {menuItems.map((item) => {
             const isActive = item.href === "/anggota/profil";
+            const Icon = item.icon;
 
             return (
               <Link
@@ -181,14 +218,14 @@ export default async function MemberProfilePage() {
                     : "text-white/70 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <span className="text-lg">{item.icon}</span>
+                <Icon size={19} strokeWidth={1.8} />
                 {item.label}
               </Link>
             );
           })}
         </nav>
 
-        {/* PROFILE & LOGOUT DESKTOP */}
+        {/* PROFIL ANGGOTA DAN LOGOUT */}
         <div className="border-t border-white/10 p-5">
           <div className="mb-4 flex items-center gap-3 rounded-xl bg-white/5 p-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D8B76A] text-sm font-bold">
@@ -200,7 +237,7 @@ export default async function MemberProfilePage() {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <span className="!text-white">{initial}</span>
+                <span style={{ color: "#FFFFFF" }}>{initials}</span>
               )}
             </div>
 
@@ -208,6 +245,7 @@ export default async function MemberProfilePage() {
               <p className="truncate text-xs font-semibold text-white">
                 {name}
               </p>
+
               <p className="mt-1 text-[10px] text-white/50">
                 Anggota Aktif
               </p>
@@ -228,21 +266,22 @@ export default async function MemberProfilePage() {
       {/* MAIN CONTENT */}
       <section className="min-w-0 flex-1">
         {/* TOPBAR */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#e8eae5] bg-white/95 px-4 py-4 backdrop-blur sm:px-8">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#E8EAE5] bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             {/* HAMBURGER MENU MOBILE */}
             <details className="group relative lg:hidden">
               <summary
                 aria-label="Buka menu navigasi"
-                className="flex h-10 w-10 cursor-pointer list-none flex-col items-center justify-center gap-[5px] rounded-xl border border-[#E8EAE5] bg-white transition hover:bg-[#F7F7F2] [&::-webkit-details-marker]:hidden"
+                className="flex h-9 w-9 cursor-pointer list-none flex-col items-center justify-center gap-[5px] rounded-xl border border-[#E8EAE5] bg-white transition hover:bg-[#F7F7F2] [&::-webkit-details-marker]:hidden"
               >
                 <span className="h-0.5 w-5 rounded-full bg-[#153F32] transition group-open:translate-y-[7px] group-open:rotate-45" />
                 <span className="h-0.5 w-5 rounded-full bg-[#153F32] transition group-open:opacity-0" />
                 <span className="h-0.5 w-5 rounded-full bg-[#153F32] transition group-open:-translate-y-[7px] group-open:-rotate-45" />
               </summary>
 
-              {/* MOBILE SIDEBAR */}
+              {/* SIDEBAR MOBILE */}
               <div className="absolute left-0 top-[calc(100%+14px)] z-50 flex max-h-[calc(100dvh-90px)] w-[270px] flex-col overflow-y-auto rounded-2xl bg-[#153F32] text-white shadow-2xl">
+                {/* HEADER MOBILE */}
                 <div className="border-b border-white/10 px-6 py-7">
                   <p className="text-xs font-semibold tracking-[0.25em] text-[#D8B76A]">
                     YAYASAN
@@ -251,21 +290,20 @@ export default async function MemberProfilePage() {
                   <h2 className="mt-2 text-lg font-bold leading-snug">
                     CAKRAWALA GARDA INDONESIA
                   </h2>
-
-                  <p className="mt-2 text-xs text-white/60">
-                    Member Portal
-                  </p>
                 </div>
 
+                {/* LABEL MENU */}
                 <div className="px-6 pb-2 pt-6">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">
                     Menu Utama
                   </p>
                 </div>
 
+                {/* NAVIGASI MOBILE */}
                 <nav className="flex flex-col gap-2 px-4 pb-5">
                   {menuItems.map((item) => {
                     const isActive = item.href === "/anggota/profil";
+                    const Icon = item.icon;
 
                     return (
                       <Link
@@ -278,14 +316,14 @@ export default async function MemberProfilePage() {
                             : "text-white/70 hover:bg-white/10 hover:text-white"
                         }`}
                       >
-                        <span className="text-lg">{item.icon}</span>
+                        <Icon size={19} strokeWidth={1.8} />
                         {item.label}
                       </Link>
                     );
                   })}
                 </nav>
 
-                {/* MEMBER PROFILE MOBILE */}
+                {/* PROFIL ANGGOTA MOBILE */}
                 <div className="mt-auto border-t border-white/10 p-5">
                   <div className="mb-4 flex items-center gap-3 rounded-xl bg-white/5 p-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D8B76A] text-sm font-bold">
@@ -297,7 +335,7 @@ export default async function MemberProfilePage() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <span className="!text-white">{initial}</span>
+                        <span style={{ color: "#FFFFFF" }}>{initials}</span>
                       )}
                     </div>
 
@@ -305,6 +343,7 @@ export default async function MemberProfilePage() {
                       <p className="truncate text-xs font-semibold text-white">
                         {name}
                       </p>
+
                       <p className="mt-1 text-[10px] text-white/50">
                         Anggota Aktif
                       </p>
@@ -323,58 +362,24 @@ export default async function MemberProfilePage() {
               </div>
             </details>
 
+            {/* JUDUL HEADER */}
             <div className="min-w-0">
-              <p className="truncate text-xs text-[#8A938E]">
-                Yayasan Cakrawala Garda Indonesia
-              </p>
-
-              <h2 className="mt-1 text-lg font-bold text-[#26332E]">
-                Profil Saya
+              <h2 className="text-sm font-bold text-[#26332E]">
+                Halaman Profil Anggota
               </h2>
             </div>
           </div>
 
-          {/* NOTIFICATION & MEMBER PROFILE */}
-          <div className="flex shrink-0 items-center gap-3">
+          {/* NOTIFICATION */}
+          <div className="flex shrink-0 items-center">
             <NotificationBell />
-
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-semibold text-[#26332E]">
-                {name}
-              </p>
-
-              <p className="mt-1 text-xs text-[#6B756F]">
-                Anggota Aktif
-              </p>
-            </div>
-
-            {/* HEADER PROFILE AVATAR */}
-            <Link
-              href="/anggota/profil"
-              aria-label="Buka profil saya"
-              className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#D8B76A] bg-[#153F32] text-lg font-bold transition hover:scale-105"
-            >
-              {profile?.avatar_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={profile.avatar_url}
-                  alt="Foto profil anggota"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <span className="!text-white">{initial}</span>
-              )}
-            </Link>
           </div>
         </header>
 
+        {/* PAGE CONTENT */}
         <div className="mx-auto max-w-7xl space-y-7 px-5 py-8 sm:px-8">
           {/* PAGE HEADER */}
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#B18D42]">
-              AREA ANGGOTA
-            </p>
-
             <h1 className="mt-2 text-3xl font-bold text-[#153F32]">
               Profil Saya
             </h1>
@@ -388,7 +393,8 @@ export default async function MemberProfilePage() {
           {/* PROFILE CARD */}
           <div className="rounded-2xl border border-[#E8EAE5] bg-white p-6 shadow-sm sm:p-8">
             <div className="flex flex-col gap-5 border-b border-[#E8EAE5] pb-6 sm:flex-row sm:items-center">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#153F32] text-3xl font-bold">
+              {/* PROFILE AVATAR */}
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#153F32] text-2xl font-bold">
                 {profile?.avatar_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -397,7 +403,7 @@ export default async function MemberProfilePage() {
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <span className="!text-white">{initial}</span>
+                  <span className="!text-white">{initials}</span>
                 )}
               </div>
 
@@ -607,9 +613,10 @@ export default async function MemberProfilePage() {
             <form action="/anggota/logout" method="POST">
               <button
                 type="submit"
-                className="w-full rounded-xl border border-red-200 bg-white px-5 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-5 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
               >
-                ↪ Keluar dari Akun
+                <LogOut size={16} />
+                Keluar dari Akun
               </button>
             </form>
           </div>

@@ -3,6 +3,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  Bell,
+  CheckCheck,
+  Loader2,
+  X,
+  Users,
+  CalendarDays,
+  HandHeart,
+  Info,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type Notification = {
@@ -21,13 +31,13 @@ export default function NotificationBell() {
   const router = useRouter();
 
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [isOpen, setIsOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isUpdating, setIsUpdating] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const unreadCount = notifications.filter(
-    (item) => !item.is_read
+    (notification) => !notification.is_read
   ).length;
 
   const logSupabaseError = (label: string, error: unknown) => {
@@ -45,8 +55,9 @@ export default function NotificationBell() {
     }
   };
 
+  // Mengambil notifikasi berdasarkan akun anggota yang sedang login.
   const fetchNotifications = useCallback(async () => {
-    setIsLoading(true);
+    setLoading(true);
     setErrorMessage("");
 
     try {
@@ -62,7 +73,10 @@ export default function NotificationBell() {
       }
 
       if (!user) {
-        setErrorMessage("Sesi login tidak ditemukan. Silakan login kembali.");
+        setNotifications([]);
+        setErrorMessage(
+          "Sesi login tidak ditemukan. Silakan login kembali."
+        );
         return;
       }
 
@@ -83,13 +97,17 @@ export default function NotificationBell() {
 
       setNotifications((data || []) as Notification[]);
     } catch (error) {
-      logSupabaseError("Terjadi kesalahan saat mengambil notifikasi:", error);
+      logSupabaseError(
+        "Terjadi kesalahan saat mengambil notifikasi:",
+        error
+      );
       setErrorMessage("Terjadi kesalahan saat memuat notifikasi.");
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
   }, [supabase]);
 
+  // Memuat notifikasi pertama kali dan saat tab kembali aktif.
   useEffect(() => {
     void fetchNotifications();
 
@@ -104,12 +122,74 @@ export default function NotificationBell() {
     };
   }, [fetchNotifications]);
 
-  async function markAsRead(notificationId: string) {
+  // Menentukan ikon berdasarkan jenis notifikasi.
+  const getNotificationIcon = (notification: Notification) => {
+    const title = notification.title.toLowerCase();
+    const link = notification.link?.toLowerCase() || "";
+
+    if (title.includes("anggota") || link.includes("anggota")) {
+      return <Users size={17} />;
+    }
+
+    if (title.includes("agenda") || link.includes("agenda")) {
+      return <CalendarDays size={17} />;
+    }
+
+    if (title.includes("donasi") || link.includes("donasi")) {
+      return <HandHeart size={17} />;
+    }
+
+    return <Info size={17} />;
+  };
+
+  // Warna ikon berdasarkan jenis notifikasi.
+  const getNotificationColor = (notification: Notification) => {
+    if (notification.type === "success") {
+      return "bg-green-100 text-green-700";
+    }
+
+    if (notification.type === "danger") {
+      return "bg-red-100 text-red-700";
+    }
+
+    const title = notification.title.toLowerCase();
+    const link = notification.link?.toLowerCase() || "";
+
+    if (title.includes("anggota") || link.includes("anggota")) {
+      return "bg-purple-100 text-purple-700";
+    }
+
+    if (title.includes("agenda") || link.includes("agenda")) {
+      return "bg-blue-100 text-blue-700";
+    }
+
+    if (title.includes("donasi") || link.includes("donasi")) {
+      return "bg-amber-100 text-amber-700";
+    }
+
+    return "bg-gray-100 text-gray-600";
+  };
+
+  // Format tanggal Indonesia.
+  const formatDate = (date: string) => {
+    return new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(date));
+  };
+
+  // Menandai satu notifikasi sebagai sudah dibaca.
+  const markAsRead = async (id: string) => {
     const notification = notifications.find(
-      (item) => item.id === notificationId
+      (item) => item.id === id
     );
 
-    if (!notification || notification.is_read) return;
+    if (!notification || notification.is_read) {
+      return true;
+    }
 
     try {
       const {
@@ -119,47 +199,60 @@ export default function NotificationBell() {
 
       if (authError || !user) {
         logSupabaseError("Gagal memeriksa sesi:", authError);
-        return;
+        return false;
       }
 
       const { error } = await supabase
         .from("member_notifications")
         .update({ is_read: true })
-        .eq("id", notificationId)
+        .eq("id", id)
         .eq("user_id", user.id);
 
       if (error) {
         logSupabaseError("Gagal memperbarui notifikasi:", error);
         setErrorMessage("Notifikasi gagal diperbarui.");
-        return;
+        return false;
       }
 
       setNotifications((current) =>
         current.map((item) =>
-          item.id === notificationId
+          item.id === id
             ? { ...item, is_read: true }
             : item
         )
       );
-    } catch (error) {
-      logSupabaseError("Kesalahan saat memperbarui notifikasi:", error);
-      setErrorMessage("Notifikasi gagal diperbarui.");
-    }
-  }
 
-  async function handleNotificationClick(notification: Notification) {
-    await markAsRead(notification.id);
-    setIsOpen(false);
+      return true;
+    } catch (error) {
+      logSupabaseError(
+        "Kesalahan saat memperbarui notifikasi:",
+        error
+      );
+      setErrorMessage("Notifikasi gagal diperbarui.");
+      return false;
+    }
+  };
+
+  // Aksi ketika notifikasi diklik.
+  const handleNotificationClick = async (
+    notification: Notification
+  ) => {
+    if (!notification.is_read) {
+      await markAsRead(notification.id);
+    }
+
+    setOpen(false);
 
     if (notification.link) {
       router.push(notification.link);
     }
-  }
+  };
 
-  async function markAllAsRead() {
-    if (unreadCount === 0 || isUpdating) return;
+  // Menandai semua notifikasi sebagai sudah dibaca.
+  const markAllAsRead = async () => {
+    if (unreadCount === 0 || updating) return;
 
-    setIsUpdating(true);
+    setUpdating(true);
     setErrorMessage("");
 
     try {
@@ -181,115 +274,123 @@ export default function NotificationBell() {
         .eq("is_read", false);
 
       if (error) {
-        logSupabaseError("Gagal menandai semua notifikasi:", error);
+        logSupabaseError(
+          "Gagal menandai semua notifikasi:",
+          error
+        );
         setErrorMessage("Notifikasi gagal diperbarui.");
         return;
       }
 
       setNotifications((current) =>
-        current.map((item) => ({ ...item, is_read: true }))
+        current.map((notification) => ({
+          ...notification,
+          is_read: true,
+        }))
       );
     } catch (error) {
-      logSupabaseError("Kesalahan saat memperbarui notifikasi:", error);
+      logSupabaseError(
+        "Kesalahan saat memperbarui notifikasi:",
+        error
+      );
       setErrorMessage("Notifikasi gagal diperbarui.");
     } finally {
-      setIsUpdating(false);
+      setUpdating(false);
     }
-  }
-
-  function formatDate(date: string) {
-    return new Intl.DateTimeFormat("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(date));
-  }
-
-  function getNotificationStyle(type: Notification["type"]) {
-    if (type === "success") {
-      return {
-        icon: "✓",
-        className: "bg-[#EAF4EC] text-[#28764B]",
-      };
-    }
-
-    if (type === "danger") {
-      return {
-        icon: "!",
-        className: "bg-red-50 text-red-600",
-      };
-    }
-
-    return {
-      icon: "i",
-      className: "bg-[#EAF0ED] text-[#153F32]",
-    };
-  }
+  };
 
   return (
     <div className="relative">
+      {/* Tombol notifikasi */}
       <button
         type="button"
-        onClick={() => setIsOpen((current) => !current)}
-        aria-label={`Notifikasi${
-          unreadCount > 0 ? `, ${unreadCount} belum dibaca` : ""
+        onClick={() => setOpen((current) => !current)}
+        aria-label={`Notifikasi anggota${
+          unreadCount > 0
+            ? `, ${unreadCount} belum dibaca`
+            : ""
         }`}
-        aria-expanded={isOpen}
-        className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-[#E8EAE5] bg-white text-xl text-[#153F32] transition hover:bg-[#F7F7F2]"
+        aria-expanded={open}
+        className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-50 hover:text-gray-900"
       >
-        ♧
+        <Bell size={19} />
 
         {unreadCount > 0 && (
           <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
-            {unreadCount > 9 ? "9+" : unreadCount}
+            {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
       </button>
 
-      {isOpen && (
+      {open && (
         <>
+          {/* Overlay */}
           <button
             type="button"
             aria-label="Tutup notifikasi"
-            onClick={() => setIsOpen(false)}
             className="fixed inset-0 z-40 cursor-default"
+            onClick={() => setOpen(false)}
           />
 
-          <div className="absolute right-0 top-[calc(100%+12px)] z-50 w-[min(360px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-[#E8EAE5] bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#EEF0EB] px-4 py-4">
+          {/* Panel notifikasi */}
+         <div className="absolute right-[-56px] top-12 z-50 w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl sm:right-0">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
               <div>
-                <h3 className="font-bold text-[#153F32]">
+                <h3 className="text-sm font-bold text-gray-900">
                   Notifikasi
                 </h3>
 
-                <p className="mt-1 text-xs text-[#8A938E]">
+                <p className="text-xs text-gray-500">
                   {unreadCount > 0
                     ? `${unreadCount} notifikasi belum dibaca`
-                    : "Semua notifikasi sudah dibaca"}
+                    : "Semua sudah dibaca"}
                 </p>
               </div>
 
-              {unreadCount > 0 && (
+              <div className="flex items-center gap-2">
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void markAllAsRead()}
+                    disabled={updating}
+                    title="Tandai semua dibaca"
+                    className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-green-700 disabled:opacity-50"
+                  >
+                    {updating ? (
+                      <Loader2
+                        size={16}
+                        className="animate-spin"
+                      />
+                    ) : (
+                      <CheckCheck size={17} />
+                    )}
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => void markAllAsRead()}
-                  disabled={isUpdating}
-                  className="text-xs font-semibold text-[#153F32] transition hover:text-[#B18D42] disabled:opacity-50"
+                  onClick={() => setOpen(false)}
+                  className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100"
+                  aria-label="Tutup"
                 >
-                  {isUpdating ? "Memproses..." : "Baca semua"}
+                  <X size={16} />
                 </button>
-              )}
+              </div>
             </div>
 
-            <div className="max-h-[420px] overflow-y-auto">
-              {isLoading ? (
-                <div className="px-4 py-10 text-center text-sm text-[#8A938E]">
+            {/* Daftar notifikasi */}
+            <div className="max-h-[440px] overflow-y-auto">
+              {loading ? (
+                <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-500">
+                  <Loader2
+                    size={17}
+                    className="animate-spin"
+                  />
                   Memuat notifikasi...
                 </div>
               ) : errorMessage ? (
-                <div className="px-4 py-8 text-center">
+                <div className="px-5 py-8 text-center">
                   <p className="text-sm text-red-600">
                     {errorMessage}
                   </p>
@@ -297,78 +398,91 @@ export default function NotificationBell() {
                   <button
                     type="button"
                     onClick={() => void fetchNotifications()}
-                    className="mt-3 text-xs font-semibold text-[#153F32] hover:text-[#B18D42]"
+                    className="mt-3 text-xs font-semibold text-gray-700 transition hover:text-green-700"
                   >
                     Coba lagi
                   </button>
                 </div>
               ) : notifications.length === 0 ? (
-                <div className="px-4 py-10 text-center">
-                  <div className="text-3xl text-[#B8C0BA]">
-                    ♧
-                  </div>
+                <div className="px-5 py-10 text-center">
+                  <Bell
+                    size={28}
+                    className="mx-auto mb-3 text-gray-300"
+                  />
 
-                  <p className="mt-3 text-sm font-semibold text-[#536159]">
+                  <p className="text-sm font-medium text-gray-700">
                     Belum ada notifikasi
                   </p>
 
-                  <p className="mt-1 text-xs text-[#8A938E]">
-                    Informasi terbaru akan muncul di sini.
+                  <p className="mt-1 text-xs text-gray-400">
+                    Informasi terbaru mengenai akun dan agenda
+                    Anda akan muncul di sini.
                   </p>
                 </div>
               ) : (
-                notifications.map((notification) => {
-                  const style = getNotificationStyle(notification.type);
-
-                  return (
-                    <button
-                      key={notification.id}
-                      type="button"
-                      onClick={() =>
-                        void handleNotificationClick(notification)
-                      }
-                      className={`flex w-full gap-3 border-b border-[#EEF0EB] px-4 py-4 text-left transition hover:bg-[#F7F7F2] ${
-                        !notification.is_read
-                          ? "bg-[#FAFBF8]"
-                          : "bg-white"
-                      }`}
-                    >
+                notifications.map((notification) => (
+                  <button
+                    key={notification.id}
+                    type="button"
+                    onClick={() =>
+                      void handleNotificationClick(notification)
+                    }
+                    className={`w-full border-b border-gray-100 px-4 py-3 text-left transition hover:bg-gray-50 ${
+                      !notification.is_read
+                        ? "bg-green-50/40"
+                        : "bg-white"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      {/* Ikon kategori */}
                       <span
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg font-bold ${style.className}`}
+                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${getNotificationColor(
+                          notification
+                        )}`}
                       >
-                        {style.icon}
+                        {getNotificationIcon(notification)}
                       </span>
 
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-start justify-between gap-2">
-                          <span className="text-sm font-bold text-[#26332E]">
+                      {/* Konten */}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p
+                            className={`text-sm ${
+                              notification.is_read
+                                ? "font-medium text-gray-700"
+                                : "font-bold text-gray-900"
+                            }`}
+                          >
                             {notification.title}
-                          </span>
+                          </p>
 
                           {!notification.is_read && (
-                            <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#B18D42]" />
+                            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-600" />
                           )}
-                        </span>
+                        </div>
 
-                        <span className="mt-1 block text-xs leading-5 text-[#6B756F]">
+                        <p className="mt-1 text-xs leading-relaxed text-gray-600">
                           {notification.message}
-                        </span>
+                        </p>
 
-                        <span className="mt-2 block text-[10px] text-[#9AA29D]">
+                        <p className="mt-2 text-[10px] text-gray-400">
                           {formatDate(notification.created_at)}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                ))
               )}
             </div>
 
-            <div className="border-t border-[#EEF0EB] px-4 py-3">
-              <p className="text-center text-[10px] text-[#9AA29D]">
-                Menampilkan maksimal 10 notifikasi terbaru
-              </p>
-            </div>
+            {/* Footer */}
+            {notifications.length > 0 && (
+              <div className="border-t border-gray-100 bg-gray-50 px-4 py-2">
+                <p className="text-center text-[11px] text-gray-400">
+                  Menampilkan maksimal 10 notifikasi terbaru
+                </p>
+              </div>
+            )}
           </div>
         </>
       )}

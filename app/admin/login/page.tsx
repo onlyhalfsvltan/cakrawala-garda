@@ -100,8 +100,7 @@ export default function AdminLoginPage() {
           </h1>
 
           <p className="mt-3 text-sm leading-7 text-[#6b756f]">
-            Masuk untuk mengelola informasi, kegiatan,
-            anggota, dan donasi yayasan.
+            Masuk untuk mengelola informasi yayasan
           </p>
         </div>
 

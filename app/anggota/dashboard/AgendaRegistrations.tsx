@@ -1,8 +1,8 @@
-
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { MapPin, CalendarDays, Clock3, CalendarCheck } from "lucide-react";
 
 type AgendaRegistration = {
   id: string;
@@ -81,9 +81,7 @@ export default function AgendaRegistrations({
         );
       }
 
-      setSuccess(
-        "Pendaftaran agenda berhasil dibatalkan."
-      );
+      setSuccess("Pendaftaran agenda berhasil dibatalkan.");
 
       router.refresh();
     } catch (err) {
@@ -138,7 +136,9 @@ export default function AgendaRegistrations({
 
         {registrations.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[#DDE3DC] px-5 py-10 text-center">
-            <div className="text-3xl text-[#B18D42]">▣</div>
+            <div className="flex justify-center text-[#B18D42]">
+              <CalendarCheck size={34} strokeWidth={1.6} />
+            </div>
 
             <p className="mt-3 font-semibold text-[#26332E]">
               Belum Ada Pendaftaran Agenda
@@ -150,7 +150,8 @@ export default function AgendaRegistrations({
 
             <a
               href="/agenda"
-              className="mt-5 inline-flex rounded-xl bg-[#153F32] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#205744]"
+              className="mt-5 inline-flex rounded-xl bg-[#153F32] px-5 py-3 text-sm font-semibold !text-white transition hover:bg-[#205744]"
+              style={{ color: "#FFFFFF" }}
             >
               Jelajahi Agenda
             </a>
@@ -191,30 +192,46 @@ export default function AgendaRegistrations({
                     </h4>
 
                     <div className="mt-3 space-y-2 text-sm text-[#7A847E]">
-                      <p>
-                        <span className="mr-2">▣</span>
-                        {formatDate(
-                          registration.agenda?.event_date || null
-                        )}
+                      <p className="flex items-center gap-2">
+                        <CalendarDays
+                          size={16}
+                          className="shrink-0 text-[#B18D42]"
+                        />
+                        <span>
+                          {formatDate(
+                            registration.agenda?.event_date || null
+                          )}
+                        </span>
                       </p>
 
                       {registration.agenda?.start_time && (
-                        <p>
-                          <span className="mr-2">◷</span>
-                          {registration.agenda.start_time}
+                        <p className="flex items-center gap-2">
+                          <Clock3
+                            size={16}
+                            className="shrink-0 text-[#B18D42]"
+                          />
+                          <span>
+                            {registration.agenda.start_time}
+                          </span>
                         </p>
                       )}
 
                       {registration.agenda?.location && (
-                        <p>
-                          <span className="mr-2">⌖</span>
-                          {registration.agenda.location}
+                        <p className="flex items-start gap-2">
+                          <MapPin
+                            size={16}
+                            className="mt-0.5 shrink-0 text-[#B18D42]"
+                          />
+                          <span>{registration.agenda.location}</span>
                         </p>
                       )}
 
-                      <p className="text-xs text-[#A0A8A2]">
-                        Didaftarkan pada{" "}
-                        {formatDate(registration.created_at)}
+                      <p className="flex items-center gap-2 pt-1 text-xs text-[#A0A8A2]">
+                        <Clock3 size={13} className="shrink-0" />
+                        <span>
+                          Didaftarkan pada{" "}
+                          {formatDate(registration.created_at)}
+                        </span>
                       </p>
                     </div>
                   </div>
