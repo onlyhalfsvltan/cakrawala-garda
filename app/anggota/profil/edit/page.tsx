@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -14,13 +13,6 @@ type ProfileForm = {
   occupation: string;
   address: string;
 };
-
-const menuItems = [
-  { label: "Dashboard", href: "/anggota/dashboard", icon: "⌂" },
-  { label: "Profil Saya", href: "/anggota/profil", icon: "♙" },
-  { label: "Program Yayasan", href: "/program", icon: "▤" },
-  { label: "Kegiatan Yayasan", href: "/kegiatan", icon: "▣" },
-];
 
 const initialForm: ProfileForm = {
   name: "",
@@ -59,7 +51,12 @@ export default function EditMemberProfilePage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const initial = memberName.trim().charAt(0).toUpperCase() || "A";
+  const nameWords = memberName.trim().split(/\s+/).filter(Boolean);
+  const initial =
+    nameWords
+      .slice(0, 2)
+      .map((word) => word.charAt(0).toUpperCase())
+      .join("") || "A";
 
   // Preview foto yang dipilih.
   useEffect(() => {
@@ -213,9 +210,7 @@ export default function EditMemberProfilePage() {
 
     if (uploadError) {
       console.error("Gagal mengunggah foto:", uploadError);
-      throw new Error(
-        "Gagal mengunggah foto profil. Silakan coba kembali."
-      );
+      throw new Error("Gagal mengunggah foto profil. Silakan coba kembali.");
     }
 
     const { data } = supabase.storage
@@ -373,91 +368,10 @@ export default function EditMemberProfilePage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F7F7F2] lg:flex">
-      {/* SIDEBAR */}
-      <aside className="flex w-full flex-col bg-[#153F32] text-white lg:sticky lg:top-0 lg:h-screen lg:w-[270px] lg:shrink-0">
-        <div className="border-b border-white/10 px-7 py-8">
-          <p className="text-xs font-semibold tracking-[0.25em] text-[#D8B76A]">
-            YAYASAN
-          </p>
-
-          <h1 className="mt-2 text-xl font-bold leading-snug">
-            CAKRAWALA GARDA INDONESIA
-          </h1>
-
-          <p className="mt-2 text-xs text-white/60">Member Portal</p>
-        </div>
-
-        <nav className="flex gap-2 overflow-x-auto p-4 lg:flex-1 lg:flex-col lg:overflow-visible">
-          {menuItems.map((item) => {
-            const isActive = item.href === "/anggota/profil";
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                className={`flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
-                  isActive
-                    ? "bg-[#D8B76A] text-white"
-                    : "text-white hover:bg-white/10"
-                }`}
-              >
-                <span className="text-lg">{item.icon}</span>
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="hidden border-t border-white/10 p-5 lg:block">
-          <form action="/anggota/logout" method="POST">
-            <button
-              type="submit"
-              className="w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-white transition hover:bg-white/10"
-            >
-              ↪ Keluar dari Akun
-            </button>
-          </form>
-        </div>
-      </aside>
-
-      {/* MAIN CONTENT */}
-      <section className="min-w-0 flex-1">
-        {/* TOPBAR */}
-        <header className="flex items-center justify-between border-b border-gray-200 bg-white px-5 py-5 sm:px-8">
-          <div>
-            <p className="text-xs text-[#8A938E]">Portal Anggota</p>
-            <h2 className="mt-1 text-lg font-bold text-[#26332E]">
-              Edit Profil
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-semibold text-[#26332E]">
-                {memberName}
-              </p>
-              <p className="text-xs text-[#6B756F]">Anggota</p>
-            </div>
-
-            <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-[#153F32] text-lg font-bold text-white">
-              {avatarPreview || avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={avatarPreview || avatarUrl || ""}
-                  alt="Foto profil anggota"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                initial
-              )}
-            </div>
-          </div>
-        </header>
-
+    <main className="min-h-screen bg-[#F7F7F2]">
+      <section className="min-w-0">
         <div className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-8">
-          {/* HEADER */}
+          {/* Judul halaman */}
           <div>
             <Link
               href="/anggota/profil"
@@ -466,32 +380,17 @@ export default function EditMemberProfilePage() {
               ← Kembali ke Profil
             </Link>
 
-            <p className="mt-6 text-sm font-semibold uppercase tracking-widest text-[#b18d42]">
-              Area Anggota
-            </p>
-
             <h1 className="mt-2 text-3xl font-bold text-[#153f32]">
               Edit Profil
             </h1>
 
             <p className="mt-2 text-sm leading-7 text-[#6b756f]">
-              Perbarui informasi pribadi dan foto profil akun
-              keanggotaan Yayasan Cakrawala Garda Indonesia.
+              Perbarui informasi pribadi dan foto profil akun keanggotaan Anda.
             </p>
           </div>
 
-          {/* FORM CARD */}
+          {/* Form */}
           <div className="rounded-2xl border border-[#e5e8e2] bg-white p-6 shadow-sm sm:p-8">
-            <div className="mb-7 border-b border-[#e5e8e2] pb-5">
-              <h2 className="font-bold text-[#153f32]">
-                Informasi Pribadi
-              </h2>
-
-              <p className="mt-1 text-sm text-[#6b756f]">
-                Pastikan informasi yang kamu masukkan sudah benar.
-              </p>
-            </div>
-
             {error && (
               <div
                 role="alert"
@@ -511,15 +410,15 @@ export default function EditMemberProfilePage() {
             )}
 
             <form onSubmit={handleSubmit}>
-              {/* FOTO PROFIL */}
+              {/* Foto profil */}
               <div className="mb-8 rounded-2xl border border-[#e5e8e2] bg-[#fafbf8] p-5">
-                <h3 className="text-sm font-bold text-[#26332e]">
+                <h2 className="text-sm font-bold text-[#26332e]">
                   Foto Profil
-                </h3>
+                </h2>
 
                 <p className="mt-1 text-xs leading-6 text-[#8a938d]">
-                  Gunakan foto yang jelas agar mudah dikenali oleh
-                  administrator dan sesama anggota.
+                  Gunakan foto yang jelas agar mudah dikenali oleh administrator
+                  dan sesama anggota.
                 </p>
 
                 <div className="mt-5 flex flex-col items-center gap-5 sm:flex-row">
@@ -575,7 +474,7 @@ export default function EditMemberProfilePage() {
                 </div>
               </div>
 
-              {/* DATA PRIBADI */}
+              {/* Data pribadi */}
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
                   <label
@@ -614,8 +513,8 @@ export default function EditMemberProfilePage() {
                   />
 
                   <p className="mt-2 text-xs text-[#8a938d]">
-                    Email merupakan identitas akun dan tidak dapat
-                    diubah melalui formulir ini.
+                    Email merupakan identitas akun dan tidak dapat diubah
+                    melalui formulir ini.
                   </p>
                 </div>
 
@@ -699,7 +598,7 @@ export default function EditMemberProfilePage() {
                 </div>
               </div>
 
-              {/* ACTIONS */}
+              {/* Tombol aksi */}
               <div className="mt-8 flex flex-col-reverse gap-3 border-t border-[#e5e8e2] pt-6 sm:flex-row sm:justify-end">
                 <Link
                   href="/anggota/profil"
@@ -719,21 +618,21 @@ export default function EditMemberProfilePage() {
             </form>
           </div>
 
-          {/* INFORMATION */}
+          {/* Informasi keamanan */}
           <div className="rounded-2xl border border-[#e5e8e2] bg-white p-6 shadow-sm">
-            <h3 className="font-bold text-[#153f32]">
+            <h2 className="font-bold text-[#153f32]">
               Informasi Keamanan
-            </h3>
+            </h2>
 
             <p className="mt-2 text-sm leading-7 text-[#6b756f]">
-              Perubahan profil hanya berlaku untuk akun yang sedang
-              login. Foto profil disimpan pada penyimpanan khusus
-              anggota. Nama, nomor WhatsApp, dan alamat juga
-              disinkronkan dengan data pendaftaran anggota.
+              Perubahan profil hanya berlaku untuk akun yang sedang login. Foto
+              profil disimpan pada penyimpanan khusus anggota. Nama, nomor
+              WhatsApp, dan alamat juga disinkronkan dengan data pendaftaran
+              anggota.
             </p>
           </div>
 
-          {/* MOBILE LOGOUT */}
+          {/* Tombol keluar untuk layar kecil */}
           <div className="pb-6 lg:hidden">
             <form action="/anggota/logout" method="POST">
               <button
