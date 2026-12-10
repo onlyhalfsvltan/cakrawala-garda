@@ -1,4 +1,3 @@
-
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -9,7 +8,7 @@ import AgendaGrid from "./AgendaGrid";
 export const metadata: Metadata = {
   title: "Agenda | Yayasan Cakrawala Garda Indonesia",
   description:
-    "Informasi agenda, seminar, pelatihan, dan kegiatan Yayasan Cakrawala Garda Indonesia.",
+    "Jadwal seminar, pelatihan, dan kegiatan Yayasan Cakrawala Garda Indonesia.",
 };
 
 type Agenda = {
@@ -33,39 +32,41 @@ export default function AgendaPage() {
       <section className="bg-[#153f32] py-20 text-white sm:py-24 lg:py-28">
         <div className="container">
           <p className="mb-5 text-xs font-bold uppercase tracking-[3px] text-[#d8b76a] sm:text-sm">
-            Halaman Agenda
+            Kalender Kegiatan
           </p>
 
           <h1 className="max-w-3xl text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
-            Agenda dan Kegiatan
-            <span className="block text-[#d8b76a]">
-              Cakrawala Garda Indonesia
-            </span>
+            Kegiatan untuk Belajar
+            <span className="block text-[#d8b76a]">dan Bergerak</span>
           </h1>
 
           <p className="mt-7 max-w-2xl text-lg leading-8 text-white/75 sm:text-xl sm:leading-9">
-            Temukan berbagai agenda, seminar, pelatihan, dan kegiatan
-            Yayasan Cakrawala Garda Indonesia sebagai bagian dari
-            komitmen kami dalam memberikan manfaat nyata bagi masyarakat.
+            Lihat jadwal seminar, pelatihan, dan kegiatan yang diselenggarakan
+            Yayasan Cakrawala Garda Indonesia.
           </p>
+
+          <div
+            aria-hidden="true"
+            className="mt-9 h-1 w-20 rounded-full bg-[#d8b76a]"
+          />
         </div>
       </section>
 
-      {/* DAFTAR AGENDA */}
+      {/* DAFTAR KEGIATAN */}
       <section className="px-5 py-16 sm:py-20 lg:py-24">
         <div className="mx-auto max-w-7xl">
           <div className="mb-10 sm:mb-12">
             <p className="text-xs font-bold tracking-[0.2em] text-[#b18e42] sm:text-sm">
-              INFORMASI TERBARU
+              JADWAL KEGIATAN
             </p>
 
             <h2 className="mt-3 text-3xl font-bold text-[#153f32] sm:text-4xl lg:text-5xl">
-              Agenda Yayasan
+              Yang Akan Berlangsung
             </h2>
 
             <p className="mt-4 max-w-xl text-lg leading-8 text-[#737e75] sm:text-xl sm:leading-9">
-              Ikuti informasi kegiatan dan program yang akan maupun sedang
-              diselenggarakan oleh yayasan.
+              Temukan kegiatan mendatang beserta informasi pelaksanaannya di
+              sini.
             </p>
           </div>
 
@@ -79,7 +80,7 @@ export default function AgendaPage() {
                 />
 
                 <h3 className="mt-6 text-xl font-bold text-[#153f32] sm:text-2xl">
-                  Memuat Agenda...
+                  Memuat kegiatan...
                 </h3>
 
                 <p className="mt-3 text-base leading-7 text-[#7b857e] sm:text-lg">
@@ -115,7 +116,7 @@ async function AgendaContent() {
     return (
       <div className="rounded-2xl border border-red-200 bg-red-50 px-6 py-14 text-center sm:py-16">
         <h3 className="text-xl font-bold text-red-700 sm:text-2xl">
-          Agenda belum dapat dimuat.
+          Kegiatan belum dapat dimuat.
         </h3>
 
         <p className="mt-3 text-base leading-7 text-red-600 sm:text-lg">
@@ -129,18 +130,15 @@ async function AgendaContent() {
 
   return (
     <>
-      {/* JUMLAH AGENDA */}
+      {/* JUMLAH KEGIATAN */}
       <div className="mb-8 flex items-center gap-3 text-base text-[#6b756f] sm:text-lg">
-        <CalendarDays
-          size={20}
-          className="shrink-0 text-[#153f32]"
-        />
+        <CalendarDays size={20} className="shrink-0 text-[#153f32]" />
 
         <span>
           <strong className="font-bold text-[#153f32]">
             {agendaList.length}
           </strong>{" "}
-          agenda tersedia
+          kegiatan tersedia
         </span>
       </div>
 
@@ -154,17 +152,15 @@ async function AgendaContent() {
           />
 
           <h3 className="mt-6 text-xl font-bold text-[#153f32] sm:text-2xl">
-            Belum Ada Agenda
+            Belum Ada Kegiatan
           </h3>
 
           <p className="mx-auto mt-3 max-w-md text-base leading-8 text-[#7b857e] sm:text-lg sm:leading-9">
-            Saat ini belum ada agenda yang dipublikasikan. Silakan
-            kunjungi halaman ini kembali untuk mendapatkan informasi
-            terbaru.
+            Belum ada kegiatan yang dijadwalkan saat ini. Silakan cek kembali
+            nanti.
           </p>
         </div>
       ) : (
-        /* GRID AGENDA */
         <AgendaGrid agendas={agendaList} />
       )}
     </>

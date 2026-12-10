@@ -1,4 +1,3 @@
-
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -8,7 +7,7 @@ import GaleriGrid from "./GaleriGrid";
 export const metadata: Metadata = {
   title: "Galeri | Cakrawala Garda Indonesia",
   description:
-    "Galeri dokumentasi kegiatan Yayasan Cakrawala Garda Indonesia.",
+    "Foto kegiatan Cakrawala Garda Indonesia di bidang sosial, kemanusiaan, pendidikan, dan pemberdayaan.",
 };
 
 type GalleryItem = {
@@ -23,45 +22,41 @@ type GalleryItem = {
 export default function GaleriPage() {
   return (
     <main className="flex-1">
-      {/* HERO - DISESUAIKAN DENGAN HALAMAN PROGRAM */}
+      {/* HERO */}
       <section className="bg-[#153f32] py-20 text-white sm:py-24 lg:py-28">
         <div className="container">
-          <p className="mb-5 text-xs font-bold uppercase tracking-[3px] text-[#d8b76a] sm:text-sm animate-in fade-in slide-in-from-bottom-4 duration-700">
-            Dokumentasi Perjalanan Yayasan Cakrawala Garda Indonesia
+          <p className="mb-5 animate-in fade-in slide-in-from-bottom-4 text-xs font-bold uppercase tracking-[3px] text-[#d8b76a] duration-700 sm:text-sm">
+            Galeri Kegiatan
           </p>
 
-          <h1 className="max-w-3xl text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl animate-in fade-in slide-in-from-bottom-6 duration-1000">
-            Setiap Momen
-            <span className="block text-[#d8b76a]">
-              Menyimpan Cerita
-            </span>
+          <h1 className="max-w-3xl animate-in fade-in slide-in-from-bottom-6 text-4xl font-bold leading-tight duration-1000 sm:text-5xl lg:text-6xl">
+            Cerita dari
+            <span className="block text-[#d8b76a]">Lapangan</span>
           </h1>
 
-          <p className="mt-7 max-w-2xl text-lg leading-8 text-white/75 sm:text-xl sm:leading-9 animate-in fade-in slide-in-from-bottom-8 duration-[1200ms]">
-            Melihat lebih dekat perjalanan, kebersamaan, dan
-            berbagai aksi nyata Yayasan Cakrawala Garda Indonesia
-            melalui dokumentasi kegiatan.
+          <p className="mt-7 max-w-2xl animate-in fade-in slide-in-from-bottom-8 text-lg leading-8 text-white/75 duration-[1200ms] sm:text-xl sm:leading-9">
+            Foto-foto dari kegiatan yang kami jalankan bersama warga, relawan,
+            dan mitra.
           </p>
 
-          <div className="mt-9 h-1 w-20 rounded-full bg-[#d8b76a] animate-in fade-in zoom-in duration-1000" />
+          <div className="mt-9 h-1 w-20 animate-in fade-in zoom-in rounded-full bg-[#d8b76a] duration-1000" />
         </div>
       </section>
 
-      {/* INTRODUCTION */}
+      {/* PENGANTAR */}
       <section className="bg-white py-16 sm:py-20 lg:py-24">
         <div className="container">
           <div className="max-w-3xl animate-in fade-in slide-in-from-bottom-6 duration-1000">
             <p className="text-sm font-bold uppercase tracking-[3px] text-[#b18b3e] sm:text-base">
-              Galeri Kegiatan
+              Kegiatan Kami
             </p>
 
             <h2 className="mt-5 text-3xl font-bold leading-tight text-[#153f32] sm:text-4xl lg:text-5xl">
-              Dokumentasi Perjalanan Kami
+              Sekilas dari Berbagai Program
             </h2>
 
             <p className="mt-6 text-base leading-9 text-[#6b756f] sm:text-lg sm:leading-10">
-              Kumpulan dokumentasi yang menggambarkan berbagai
-              kegiatan sosial, kemanusiaan, pendidikan, dan
+              Lihat momen dari program sosial, kemanusiaan, pendidikan, dan
               pemberdayaan masyarakat.
             </p>
 
@@ -70,21 +65,22 @@ export default function GaleriPage() {
         </div>
       </section>
 
-      {/* GALLERY GRID */}
+      {/* GALERI */}
       <section className="bg-[#f7f7f2] py-16 sm:py-20 lg:py-24">
         <div className="container">
           <Suspense
             fallback={
-              <div className="rounded-2xl border border-[#e5e8e2] bg-white px-6 py-20 text-center shadow-sm animate-pulse">
-                <div className="mb-6 text-6xl">📷</div>
+              <div className="animate-pulse rounded-2xl border border-[#e5e8e2] bg-white px-6 py-20 text-center shadow-sm">
+                <div className="mb-6 text-6xl" aria-hidden="true">
+                  📷
+                </div>
 
                 <h3 className="text-2xl font-bold text-[#153f32]">
-                  Memuat Galeri...
+                  Memuat galeri...
                 </h3>
 
                 <p className="mt-4 text-base leading-8 text-[#6b756f] sm:text-lg">
-                  Mohon tunggu sebentar, kami sedang menyiapkan
-                  dokumentasi kegiatan.
+                  Sebentar, foto sedang disiapkan.
                 </p>
 
                 <div className="mx-auto mt-7 h-1.5 w-32 overflow-hidden rounded-full bg-gray-200">
@@ -116,15 +112,17 @@ async function GaleriContent() {
     console.error("Gagal mengambil data galeri:", error.message);
 
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 px-6 py-14 text-center animate-in fade-in slide-in-from-bottom-6 duration-700">
-        <div className="mb-5 text-5xl">⚠️</div>
+      <div className="animate-in fade-in slide-in-from-bottom-6 rounded-2xl border border-red-200 bg-red-50 px-6 py-14 text-center duration-700">
+        <div className="mb-5 text-5xl" aria-hidden="true">
+          ⚠️
+        </div>
 
         <h3 className="text-xl font-bold text-red-700 sm:text-2xl">
           Galeri belum dapat dimuat.
         </h3>
 
         <p className="mt-3 text-base leading-8 text-red-600">
-          Silakan coba kembali beberapa saat lagi.
+          Silakan coba lagi beberapa saat nanti.
         </p>
       </div>
     );
@@ -134,17 +132,18 @@ async function GaleriContent() {
 
   if (items.length === 0) {
     return (
-      <div className="rounded-2xl border border-[#e5e8e2] bg-white px-6 py-20 text-center shadow-sm animate-in fade-in slide-in-from-bottom-8 duration-1000">
-        <div className="mb-6 text-6xl">📷</div>
+      <div className="animate-in fade-in slide-in-from-bottom-8 rounded-2xl border border-[#e5e8e2] bg-white px-6 py-20 text-center shadow-sm duration-1000">
+        <div className="mb-6 text-6xl" aria-hidden="true">
+          📷
+        </div>
 
         <h3 className="text-2xl font-bold text-[#153f32] sm:text-3xl">
-          Belum Ada Dokumentasi
+          Belum Ada Foto
         </h3>
 
         <p className="mx-auto mt-5 max-w-lg text-base leading-9 text-[#6b756f] sm:text-lg">
-          Dokumentasi kegiatan belum tersedia. Nantikan
-          foto-foto kegiatan terbaru dari Cakrawala Garda
-          Indonesia.
+          Foto belum tersedia. Silakan mampir lagi nanti untuk melihat
+          dokumentasi terbaru.
         </p>
       </div>
     );

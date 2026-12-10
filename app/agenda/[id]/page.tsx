@@ -1,4 +1,3 @@
-
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import AgendaLocalDateTime from "../AgendaLocalDateTime";
 import AgendaRegistrationForm from "../../components/agenda/AgendaRegistrationForm";
 import MemberAgendaRegistrationForm from "../../components/agenda/MemberAgendaRegistrationForm";
 import UmkmRegistrationForm from "../../components/agenda/UmkmRegistrationForm";
@@ -32,21 +32,6 @@ type Agenda = {
 type Props = {
   params: Promise<{ id: string }>;
 };
-
-function formatDate(date: string) {
-  const [year, month, day] = date.split("-").map(Number);
-
-  return new Date(year, month - 1, day).toLocaleDateString("id-ID", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
-
-function formatTime(time: string | null) {
-  return time ? `${time.slice(0, 5).replace(":", ".")} WIB` : "";
-}
 
 export async function generateMetadata({
   params,
@@ -99,16 +84,13 @@ export default async function AgendaDetailPage({ params }: Props) {
   const agenda = data as Agenda;
   const category = agenda.category.trim().toLowerCase();
 
-  // Agenda yang wajib diikuti oleh anggota terdaftar.
   const isMemberAgenda =
     category === "sosial dan kemasyarakatan" ||
     category === "relawan dan tanggap bencana";
 
-  // Agenda UMKM.
   const isUmkmAgenda =
     category === "pemberdayaan dan pendampingan umkm";
 
-  // Agenda pendidikan, pelatihan kerja, seminar, dan pelatihan umum.
   const isGeneralRegistrationAgenda =
     category === "pendidikan dan pelatihan kerja" ||
     category.includes("seminar") ||
@@ -121,14 +103,17 @@ export default async function AgendaDetailPage({ params }: Props) {
         <div className="mx-auto max-w-5xl">
           <Link
             href="/agenda"
-            className="mb-9 inline-flex items-center gap-2 text-base !text-white transition hover:!text-[#d8b76a] focus:!text-white active:!text-white sm:mb-12 sm:text-lg"
+            className="group mb-9 inline-flex items-center gap-3 text-base text-white transition-all duration-300 hover:gap-5 hover:text-white/75 focus:text-white active:text-white/75 sm:mb-12 sm:text-lg"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft
+              size={20}
+              className="shrink-0 transition-transform duration-300 ease-out group-hover:-translate-x-1 group-active:-translate-x-1"
+            />
             Kembali ke Agenda
           </Link>
 
           <div>
-            <span className="inline-block rounded-full bg-[#d8b76a] px-5 py-2.5 text-sm font-semibold text-[#102f26] sm:text-base">
+            <span className="inline-block rounded-full bg-white/10 px-5 py-2.5 text-sm font-semibold text-white sm:text-base">
               {agenda.category}
             </span>
 
@@ -142,19 +127,26 @@ export default async function AgendaDetailPage({ params }: Props) {
                   size={21}
                   className="shrink-0 text-[#d8b76a]"
                 />
-                {formatDate(agenda.event_date)}
+                <AgendaLocalDateTime
+                  date={agenda.event_date}
+                  startTime={agenda.start_time}
+                  endTime={agenda.end_time}
+                  showTime={false}
+                />
               </span>
 
-              {agenda.start_time && (
+              {(agenda.start_time || agenda.end_time) && (
                 <span className="flex items-center gap-2.5">
                   <Clock3
                     size={21}
                     className="shrink-0 text-[#d8b76a]"
                   />
-                  {formatTime(agenda.start_time)}
-                  {agenda.end_time
-                    ? ` - ${formatTime(agenda.end_time)}`
-                    : ""}
+                  <AgendaLocalDateTime
+                    date={agenda.event_date}
+                    startTime={agenda.start_time}
+                    endTime={agenda.end_time}
+                    showDate={false}
+                  />
                 </span>
               )}
             </div>
@@ -218,7 +210,12 @@ export default async function AgendaDetailPage({ params }: Props) {
                     Tanggal
                   </p>
                   <p className="mt-1.5 text-base font-semibold leading-relaxed text-[#34433a] sm:text-lg">
-                    {formatDate(agenda.event_date)}
+                    <AgendaLocalDateTime
+                      date={agenda.event_date}
+                      startTime={agenda.start_time}
+                      endTime={agenda.end_time}
+                      showTime={false}
+                    />
                   </p>
                 </div>
               </div>
@@ -234,10 +231,12 @@ export default async function AgendaDetailPage({ params }: Props) {
                       Waktu
                     </p>
                     <p className="mt-1.5 text-base font-semibold leading-relaxed text-[#34433a] sm:text-lg">
-                      {formatTime(agenda.start_time)}
-                      {agenda.end_time
-                        ? ` - ${formatTime(agenda.end_time)}`
-                        : ""}
+                      <AgendaLocalDateTime
+                        date={agenda.event_date}
+                        startTime={agenda.start_time}
+                        endTime={agenda.end_time}
+                        showDate={false}
+                      />
                     </p>
                   </div>
                 </div>

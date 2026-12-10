@@ -140,27 +140,106 @@ const menuGroups = [
   },
 ];
 
-function formatDate(date: string) {
+const SOURCE_TIME_ZONE = "Asia/Jakarta";
+
+// event_date dan start_time/end_time disimpan sebagai waktu WIB.
+// Jakarta tidak menerapkan DST, sehingga offset sumber selalu UTC+7.
+function getAgendaInstant(date: string, time: string): Date | null {
+  if (!date || !time) return null;
+
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+
+  if (
+    !year ||
+    !month ||
+    !day ||
+    !Number.isInteger(hour) ||
+    !Number.isInteger(minute) ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59
+  ) {
+    return null;
+  }
+
+  return new Date(Date.UTC(year, month - 1, day, hour - 7, minute));
+}
+
+function formatDate(
+  date: string,
+  startTime: string | null,
+  timeZone: string
+) {
   if (!date) return "-";
 
-  const parsedDate = new Date(`${date}T00:00:00+07:00`);
+  let dateToFormat: Date;
+  let displayTimeZone: string;
 
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "Tanggal tidak valid";
+  if (startTime) {
+    const instant = getAgendaInstant(date, startTime);
+
+    if (!instant || Number.isNaN(instant.getTime())) {
+      return "Tanggal tidak valid";
+    }
+
+    dateToFormat = instant;
+    displayTimeZone = timeZone;
+  } else {
+    const [year, month, day] = date.split("-").map(Number);
+
+    if (!year || !month || !day) return "Tanggal tidak valid";
+
+    // Agenda tanpa waktu mulai tetap memakai tanggal kalender yang diinput.
+    dateToFormat = new Date(Date.UTC(year, month - 1, day, 12));
+    displayTimeZone = "UTC";
   }
 
   return new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
     month: "long",
     year: "numeric",
-    timeZone: "Asia/Jakarta",
-  }).format(parsedDate);
+    timeZone: displayTimeZone,
+  }).format(dateToFormat);
 }
 
-function formatTime(time: string | null) {
+function formatTime(
+  date: string,
+  time: string | null,
+  timeZone: string
+) {
   if (!time) return "";
 
-  return time.slice(0, 5).replace(":", ".");
+  const instant = getAgendaInstant(date, time);
+
+  if (!instant || Number.isNaN(instant.getTime())) {
+    return "Waktu tidak valid";
+  }
+
+  return new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+    timeZoneName: "short",
+  }).format(instant);
+}
+
+function formatTimeRange(
+  date: string,
+  startTime: string | null,
+  endTime: string | null,
+  timeZone: string
+) {
+  const start = formatTime(date, startTime, timeZone);
+  const end = formatTime(date, endTime, timeZone);
+
+  if (start && end) return `${start} - ${end}`;
+  if (start) return start;
+  if (end) return end;
+
+  return "";
 }
 
 export default function AdminAgendaPage() {
@@ -192,6 +271,17 @@ export default function AdminAgendaPage() {
 
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  // Zona waktu mengikuti perangkat pengunjung setelah komponen dimuat.
+  // Nilai awal WIB menjaga hasil render server dan hydration tetap konsisten.
+  const [timeZone, setTimeZone] = useState(SOURCE_TIME_ZONE);
+
+  useEffect(() => {
+    const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    if (browserTimeZone) {
+      setTimeZone(browserTimeZone);
+    }
+  }, []);
 
   // Mencatat aktivitas administrator ke database.
   // Kegagalan pencatatan tidak membatalkan proses utama.
@@ -1196,16 +1286,18 @@ export default function AdminAgendaPage() {
                         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-[#7b857e]">
                           <span className="flex items-center gap-1.5">
                             <CalendarDays size={14} className="shrink-0" />
-                            {formatDate(agenda.event_date)}
+                            {formatDate(agenda.event_date, agenda.start_time, timeZone)}
                           </span>
 
                           {(agenda.start_time || agenda.end_time) && (
                             <span className="flex items-center gap-1.5">
                               <Clock size={14} className="shrink-0" />
-                              {formatTime(agenda.start_time)}
-                              {agenda.end_time
-                                ? ` - ${formatTime(agenda.end_time)}`
-                                : ""}
+                              {formatTimeRange(
+                                agenda.event_date,
+                                agenda.start_time,
+                                agenda.end_time,
+                                timeZone
+                              )}
                             </span>
                           )}
 
@@ -1505,7 +1597,7 @@ export default function AdminAgendaPage() {
                     htmlFor="start_time"
                     className="mb-2 block text-xs font-semibold text-[#34433a]"
                   >
-                    Waktu Mulai
+                    Waktu Mulai (WIB)
                   </label>
 
                   <input
@@ -1523,7 +1615,7 @@ export default function AdminAgendaPage() {
                     htmlFor="end_time"
                     className="mb-2 block text-xs font-semibold text-[#34433a]"
                   >
-                    Waktu Selesai
+                    Waktu Selesai (WIB)
                   </label>
 
                   <input

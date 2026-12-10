@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -23,6 +22,18 @@ export default function GaleriGrid({
   useEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
+
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    if (
+      prefersReducedMotion ||
+      !("IntersectionObserver" in window)
+    ) {
+      setIsVisible(true);
+      return;
+    }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -55,7 +66,7 @@ export default function GaleriGrid({
               ? `${(index % 9) * 150}ms`
               : "0ms",
           }}
-          className={`group w-full min-w-0 overflow-hidden rounded-2xl border border-[#e5e8e2] bg-white shadow-sm transition-[opacity,transform,box-shadow] duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-2 hover:shadow-2xl motion-reduce:transform-none motion-reduce:transition-none ${
+          className={`group w-full min-w-0 overflow-hidden rounded-2xl border border-[#e5e8e2] bg-white shadow-sm transition-[opacity,transform,box-shadow] duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-2 hover:shadow-2xl motion-reduce:transform-none motion-reduce:opacity-100 motion-reduce:transition-none ${
             isVisible
               ? "translate-y-0 scale-100 opacity-100"
               : "translate-y-14 scale-[0.97] opacity-0"
@@ -83,9 +94,9 @@ export default function GaleriGrid({
 
           {/* CONTENT */}
           <div className="p-6 sm:p-7">
-            <h3 className="text-xl font-bold leading-snug text-[#153f32] transition-colors duration-300 group-hover:text-[#b4934d] sm:text-2xl">
+            <h2 className="text-xl font-bold leading-snug text-[#153f32] transition-colors duration-300 group-hover:text-[#b4934d] sm:text-2xl">
               {item.title}
-            </h3>
+            </h2>
 
             {item.description?.trim() && (
               <p className="mt-4 line-clamp-4 text-base leading-8 text-[#6b756f] sm:text-[17px]">

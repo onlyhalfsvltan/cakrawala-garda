@@ -1,10 +1,9 @@
-
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Organisasi | Cakrawala Garda Indonesia",
+  title: "Struktur Organisasi | Cakrawala Garda Indonesia",
   description:
-    "Struktur organisasi dan susunan pengurus Yayasan Cakrawala Garda Indonesia.",
+    "Kenali pembina, pengawas, pimpinan, dan pengurus bidang Yayasan Cakrawala Garda Indonesia.",
 };
 
 type Member = {
@@ -91,70 +90,56 @@ function ProfileIcon() {
   );
 }
 
-function MemberCard({
-  member,
-  featured = false,
-}: {
-  member: Member;
-  featured?: boolean;
-}) {
+function MemberCard({ member }: { member: Member }) {
   return (
-    <article
-      className={`group flex h-full flex-col items-center rounded-2xl border bg-white text-center shadow-sm transition-all duration-500 ease-out hover:-translate-y-2 hover:border-[#d8b76a] hover:shadow-xl ${
-        featured
-          ? "border-[#d8b76a] p-7 shadow-md sm:p-9"
-          : "border-[#e5e8e2] p-6 sm:p-7"
-      }`}
-    >
-      <div
-        className={`flex items-center justify-center rounded-full border-2 border-[#d8b76a]/60 bg-[#153f32]/5 text-[#153f32] transition-all duration-500 group-hover:scale-110 group-hover:bg-[#153f32] group-hover:text-white ${
-          featured ? "h-24 w-24" : "h-20 w-20"
-        }`}
-      >
+    <article className="group flex h-full min-w-0 flex-col items-center rounded-2xl border border-[#e5e8e2] bg-white p-6 text-center shadow-sm transition-[transform,border-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-[#d8b76a] hover:shadow-lg motion-reduce:transform-none motion-reduce:transition-none sm:p-7">
+      <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-2 border-[#d8b76a]/60 bg-[#153f32]/5 text-[#153f32] transition-colors duration-300 group-hover:bg-[#153f32] group-hover:text-white motion-reduce:transition-none">
         <ProfileIcon />
       </div>
 
-      <span className="mt-5 rounded-full bg-[#d8b76a]/15 px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#9b7735] sm:text-sm">
+      <span className="mt-5 rounded-full bg-[#153f32]/5 px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#153f32] sm:text-sm">
         {member.position}
       </span>
 
-      <h3
-        className={`mt-4 font-bold leading-snug text-[#153f32] transition-colors duration-300 group-hover:text-[#a98742] ${
-          featured ? "text-xl sm:text-2xl" : "text-lg sm:text-xl"
-        }`}
-      >
+      <h3 className="mt-4 break-words text-lg font-bold leading-snug text-[#153f32] sm:text-xl">
         {member.name}
       </h3>
 
-      <div className="mt-5 h-1 w-10 rounded-full bg-[#d8b76a] transition-all duration-500 group-hover:w-16" />
+      <div
+        aria-hidden="true"
+        className="mt-5 h-1 w-10 rounded-full bg-[#d8b76a] transition-[width] duration-300 group-hover:w-14 motion-reduce:transition-none"
+      />
     </article>
   );
 }
 
-function SectionTitle() {
+function SectionIntro({
+  eyebrow,
+  title,
+  description,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+}) {
   return (
-    <div className="mx-auto mb-14 max-w-3xl text-center">
-      <p className="text-sm font-bold uppercase tracking-[3px] text-[#b18b3e] sm:text-base">
-        Struktur Organisasi
+    <div className="mx-auto mb-12 max-w-3xl text-center sm:mb-14">
+      <p className="text-xs font-bold uppercase tracking-[3px] text-[#9b7735] sm:text-sm">
+        {eyebrow}
       </p>
 
-      <h2 className="mt-4 text-4xl font-extrabold leading-tight text-[#153f32] sm:text-5xl">
-        Pengurus Yayasan
+      <h2 className="mt-4 text-3xl font-bold leading-tight text-[#153f32] sm:text-4xl lg:text-5xl">
+        {title}
       </h2>
 
       <p className="mt-5 text-base leading-8 text-[#6b756f] sm:text-lg">
-        Susunan pengurus dan penanggung jawab program yayasan.
+        {description}
       </p>
 
-      <div className="mx-auto mt-6 h-1 w-16 rounded-full bg-[#d8b76a]" />
-    </div>
-  );
-}
-
-function HierarchyConnector() {
-  return (
-    <div className="flex h-12 justify-center" aria-hidden="true">
-      <div className="h-full w-0.5 bg-[#d8b76a]" />
+      <div
+        aria-hidden="true"
+        className="mx-auto mt-6 h-1 w-16 rounded-full bg-[#d8b76a]"
+      />
     </div>
   );
 }
@@ -162,37 +147,48 @@ function HierarchyConnector() {
 export default function OrganisasiPage() {
   return (
     <main className="min-h-screen">
-      {/* HERO - SAMA DENGAN HALAMAN PROGRAM */}
+      {/* HERO */}
       <section className="bg-[#153f32] py-20 text-white sm:py-24 lg:py-28">
         <div className="container">
           <p className="mb-5 text-xs font-bold uppercase tracking-[3px] text-[#d8b76a] sm:text-sm">
-            Yayasan Cakrawala Garda Indonesia
+            Organisasi Kami
           </p>
 
           <h1 className="max-w-3xl text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
-            Mengenal Struktur
+            Mengenal Pengurus
             <span className="block text-[#d8b76a]">
-              Organisasi Kami
+              Cakrawala Garda Indonesia
             </span>
           </h1>
 
           <p className="mt-7 max-w-2xl text-lg leading-8 text-white/75 sm:text-xl sm:leading-9">
-            Bersama individu yang memiliki semangat, dedikasi,
-            dan kepedulian, kami bergerak untuk membangun
-            masyarakat Indonesia yang lebih baik.
+            Berkenalan dengan para pembina, pengawas, dan pengurus yang
+            menjalankan kegiatan yayasan.
           </p>
+
+          <div
+            aria-hidden="true"
+            className="mt-9 h-1 w-20 rounded-full bg-[#d8b76a]"
+          />
         </div>
       </section>
 
-      {/* STRUKTUR ORGANISASI */}
+      {/* SUSUNAN PENGURUS */}
       <section className="bg-[#f7f7f2] py-16 sm:py-20 lg:py-24">
         <div className="container">
-          <SectionTitle />
+          <SectionIntro
+            eyebrow="Susunan Pengurus"
+            title="Struktur Organisasi"
+            description="Kenali orang-orang yang menjalankan peran di setiap bagian yayasan."
+          />
 
           {/* PEMBINA */}
-          <div className="mb-14">
-            <h3 className="mb-7 text-center text-2xl font-black uppercase tracking-[0.2em] text-[#153f32] sm:text-3xl">
-              Dewan Pembina
+          <section aria-labelledby="pembina-heading" className="mb-16">
+            <h3
+              id="pembina-heading"
+              className="mb-7 text-center text-xl font-bold text-[#153f32] sm:text-2xl"
+            >
+              DEWAN PEMBINA
             </h3>
 
             <div className="mx-auto grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-2">
@@ -200,12 +196,15 @@ export default function OrganisasiPage() {
                 <MemberCard key={member.name} member={member} />
               ))}
             </div>
-          </div>
+          </section>
 
           {/* PENGAWAS */}
-          <div className="mb-16">
-            <h3 className="mb-7 text-center text-2xl font-black uppercase tracking-[0.2em] text-[#153f32] sm:text-3xl">
-              Dewan Pengawas
+          <section aria-labelledby="pengawas-heading" className="mb-16">
+            <h3
+              id="pengawas-heading"
+              className="mb-7 text-center text-xl font-bold text-[#153f32] sm:text-2xl"
+            >
+              DEWAN PENGAWAS
             </h3>
 
             <div className="mx-auto grid max-w-md grid-cols-1 gap-6">
@@ -213,34 +212,31 @@ export default function OrganisasiPage() {
                 <MemberCard key={member.name} member={member} />
               ))}
             </div>
-          </div>
+          </section>
 
-          {/* JAJARAN PIMPINAN */}
-          <div className="mx-auto max-w-xl">
-            <h3 className="mb-9 text-center text-2xl font-black uppercase tracking-[0.2em] text-[#153f32] sm:text-3xl">
-              Jajaran Pimpinan
+          {/* PIMPINAN */}
+          <section aria-labelledby="pimpinan-heading" className="mb-16">
+            <h3
+              id="pimpinan-heading"
+              className="mb-7 text-center text-xl font-bold text-[#153f32] sm:text-2xl"
+            >
+              PIMPINAN YAYASAN
             </h3>
 
-            <div className="flex flex-col items-stretch">
-              {pimpinan.map((member, index) => (
-                <div key={member.name} className="flex flex-col">
-                  <MemberCard
-                    member={member}
-                    featured={index === 0}
-                  />
-
-                  {index !== pimpinan.length - 1 && (
-                    <HierarchyConnector />
-                  )}
-                </div>
+            <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 sm:grid-cols-2">
+              {pimpinan.map((member) => (
+                <MemberCard key={member.name} member={member} />
               ))}
             </div>
-          </div>
+          </section>
 
-          {/* PENGURUS BIDANG */}
-          <div className="mt-20">
-            <h3 className="mb-4 text-center text-2xl font-black uppercase tracking-[0.2em] text-[#153f32] sm:text-3xl">
-              Pengurus Bidang dan Staf
+          {/* PENGURUS BIDANG DAN STAF */}
+          <section aria-labelledby="bidang-heading">
+            <h3
+              id="bidang-heading"
+              className="mb-7 text-center text-xl font-bold text-[#153f32] sm:text-2xl"
+            >
+              PENGURUS BIDANG dan STAFF
             </h3>
 
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -248,7 +244,7 @@ export default function OrganisasiPage() {
                 <MemberCard key={member.name} member={member} />
               ))}
             </div>
-          </div>
+          </section>
         </div>
       </section>
     </main>

@@ -1,4 +1,3 @@
-
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -6,9 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import BeritaList from "./berita-list";
 
 export const metadata: Metadata = {
-  title: "Berita | Cakrawala Garda Indonesia",
+  title: "Kabar Yayasan | Cakrawala Garda Indonesia",
   description:
-    "Informasi, berita, dan perkembangan kegiatan Yayasan Cakrawala Garda Indonesia.",
+    "Cerita dan perkembangan program Yayasan Cakrawala Garda Indonesia di bidang sosial, kemanusiaan, pendidikan, dan pemberdayaan.",
 };
 
 type NewsArticle = {
@@ -28,40 +27,43 @@ export default function BeritaPage() {
       <section className="bg-[#153f32] px-5 py-20 text-white sm:px-6 sm:py-24 lg:py-28">
         <div className="container">
           <p className="mb-5 text-base font-bold uppercase tracking-[3px] text-[#d8b76a] sm:text-lg">
-            Informasi dan Publikasi
+            Kabar Yayasan
           </p>
 
           <h1 className="max-w-4xl text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
-            Berita dan Informasi
+            Cerita dan Perkembangan
             <span className="mt-1 block text-[#d8b76a]">
               Cakrawala Garda Indonesia
             </span>
           </h1>
 
           <p className="mt-8 max-w-3xl text-lg leading-8 text-white/80 sm:text-xl sm:leading-9">
-            Ikuti berbagai informasi, cerita, dan perkembangan kegiatan
-            Yayasan Cakrawala Garda Indonesia dalam mewujudkan kepedulian
-            serta memberikan manfaat nyata bagi masyarakat.
+            Baca kisah dari berbagai program kami di bidang sosial,
+            kemanusiaan, pendidikan, dan pemberdayaan masyarakat.
           </p>
+
+          <div
+            aria-hidden="true"
+            className="mt-9 h-1 w-20 rounded-full bg-[#d8b76a]"
+          />
         </div>
       </section>
 
-      {/* DAFTAR BERITA */}
+      {/* DAFTAR ARTIKEL */}
       <section className="bg-white px-5 py-16 sm:px-6 sm:py-20 lg:py-24">
         <div className="container">
           <div className="mb-12 max-w-3xl sm:mb-14">
             <p className="mb-4 text-base font-bold uppercase tracking-[3px] text-[#b4934d] sm:text-lg">
-              Kabar Terkini
+              Dari Kegiatan Kami
             </p>
 
             <h2 className="text-3xl font-bold leading-tight text-[#153f32] sm:text-4xl lg:text-5xl">
-              Berita dan Cerita Kami
+              Kabar Terbaru
             </h2>
 
             <p className="mt-6 text-base leading-8 text-gray-600 sm:text-lg sm:leading-9">
-              Berbagai informasi dan dokumentasi perjalanan kami dalam
-              menjalankan program sosial, kemanusiaan, pendidikan,
-              serta pemberdayaan masyarakat.
+              Dokumentasi dan cerita tentang program yang kami jalankan bersama
+              masyarakat.
             </p>
           </div>
 
@@ -69,7 +71,7 @@ export default function BeritaPage() {
             fallback={
               <div className="py-16 text-center sm:py-20">
                 <p className="text-base text-gray-500 sm:text-lg">
-                  Memuat berita...
+                  Memuat kabar...
                 </p>
               </div>
             }
@@ -89,9 +91,7 @@ async function BeritaContent() {
 
   const { data: articles, error } = await supabase
     .from("articles")
-    .select(
-      "id, title, category, date, excerpt, image_url, published_at"
-    )
+    .select("id, title, category, date, excerpt, image_url, published_at")
     .eq("status", "Dipublikasikan")
     .order("published_at", { ascending: false });
 
@@ -101,7 +101,7 @@ async function BeritaContent() {
     return (
       <div className="rounded-2xl border border-red-200 bg-red-50 px-6 py-12 text-center sm:py-14">
         <p className="text-lg font-semibold text-red-700 sm:text-xl">
-          Berita belum dapat dimuat.
+          Kabar belum dapat dimuat.
         </p>
 
         <p className="mt-3 text-base leading-7 text-red-600 sm:text-lg">

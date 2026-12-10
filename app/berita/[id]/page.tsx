@@ -253,9 +253,9 @@ export default async function DetailBeritaPage({ params }: Props) {
             {/* 8. TOMBOL KEMBALI */}
             <div className="mt-16 border-t border-gray-200 pt-9">
               <Link
-                href="/berita"
-                className="group inline-flex items-center gap-3 rounded-xl bg-[#153f32] px-7 py-4 text-base font-bold !text-white shadow-md transition-all duration-500 hover:-translate-y-1 hover:gap-5 hover:bg-[#205744] hover:shadow-xl"
-              >
+  href="/berita"
+  className="group mb-10 inline-flex items-center gap-3 text-base font-semibold text-white/75 transition-all duration-300 hover:gap-5 hover:text-[#d8b76a]"
+>
                 <span
                   aria-hidden="true"
                   className="text-xl transition-transform duration-300 group-hover:-translate-x-1"

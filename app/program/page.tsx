@@ -1,11 +1,11 @@
-
 import type { Metadata } from "next";
+import Link from "next/link";
 import PillarGrid from "./PillarGrid";
 
 export const metadata: Metadata = {
   title: "Program",
   description:
-    "Empat pilar utama Yayasan Cakrawala Garda Indonesia dalam bidang sosial, kemanusiaan, pendidikan, dan pemberdayaan ekonomi.",
+    "Program Yayasan Cakrawala Garda Indonesia di bidang sosial, kebencanaan, pendidikan, dan pemberdayaan ekonomi.",
 };
 
 const pillars = [
@@ -13,31 +13,31 @@ const pillars = [
     number: "01",
     title: "Sosial dan Kemasyarakatan",
     description:
-      "Membangun kepedulian dan solidaritas sosial melalui berbagai kegiatan yang berorientasi pada peningkatan kesejahteraan masyarakat, khususnya kelompok rentan dan masyarakat yang membutuhkan perhatian.",
+      "Menghadirkan bantuan dan pendampingan bagi kelompok rentan serta warga yang membutuhkan.",
     focus: [
-      "Aksi sosial dan kepedulian masyarakat",
+      "Aksi sosial di tengah masyarakat",
       "Bantuan bagi kelompok rentan",
-      "Konsultasi dan Pendampingan Advokasi",
+      "Konsultasi dan pendampingan advokasi",
     ],
   },
   {
     number: "02",
     title: "Relawan dan Tanggap Bencana",
     description:
-      "Menggerakkan semangat kerelawanan dan aksi kemanusiaan dalam membantu masyarakat yang terdampak bencana maupun kondisi darurat sosial dan ekonomi.",
+      "Menghimpun relawan dan menyalurkan bantuan bagi warga yang terdampak bencana atau keadaan darurat.",
     focus: [
-      "Pengembangan dan koordinasi relawan",
+      "Koordinasi dan pembekalan relawan",
       "Bantuan tanggap bencana",
-      "Pendampingan korban dan keluarga terdampak",
+      "Pendampingan korban dan keluarga",
     ],
   },
   {
     number: "03",
     title: "Pendidikan dan Pelatihan Kerja",
     description:
-      "Mendorong peningkatan kualitas sumber daya manusia melalui pendidikan dan jenjang karir ke luar negeri.",
+      "Membekali peserta dengan pengetahuan dan keterampilan untuk membuka peluang kerja, termasuk di luar negeri.",
     focus: [
-      "Pendidikan bahasa asing dan budaya asing",
+      "Pendidikan bahasa dan budaya asing",
       "Pelatihan keterampilan kerja",
       "Pengembangan karakter",
     ],
@@ -46,9 +46,9 @@ const pillars = [
     number: "04",
     title: "Pemberdayaan dan Pendampingan UMKM",
     description:
-      "Mendukung kemandirian ekonomi masyarakat melalui pembinaan, pendampingan, pelatihan usaha, serta pengembangan potensi UMKM dan ekonomi kreatif lokal.",
+      "Mendampingi pelaku usaha dalam mengembangkan produk, mengelola usaha, dan menjangkau peluang pasar.",
     focus: [
-      "Pembinaan dan pendampingan UMKM",
+      "Pembinaan pelaku UMKM",
       "Pelatihan pengembangan usaha",
       "Penguatan ekonomi kreatif lokal",
     ],
@@ -66,37 +66,39 @@ export default function ProgramPage() {
           </p>
 
           <h1 className="max-w-3xl text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
-            Empat Pilar untuk
+            Ruang untuk Tumbuh,
             <span className="block text-[#d8b76a]">
-              Membangun Masyarakat
+              Bergerak, dan Berdaya
             </span>
           </h1>
 
           <p className="mt-7 max-w-2xl text-lg leading-8 text-white/75 sm:text-xl sm:leading-9">
-            Berlandaskan kepedulian, pendidikan,
-            dan pemberdayaan, Yayasan Cakrawala Garda Indonesia
-            menghadirkan berbagai inisiatif untuk memberikan
-            manfaat nyata bagi masyarakat.
+            Dari aksi sosial hingga pendampingan usaha, kami menjalankan
+            program sesuai kebutuhan dan potensi warga.
           </p>
+
+          <div
+            aria-hidden="true"
+            className="mt-9 h-1 w-20 rounded-full bg-[#d8b76a]"
+          />
         </div>
       </section>
 
-      {/* FOUR PILLARS */}
+      {/* PILAR PROGRAM */}
       <section className="bg-[#f7f7f2] py-20 sm:py-24 lg:py-28">
         <div className="container">
           <div className="mx-auto max-w-2xl text-center">
             <p className="mb-4 text-xs font-bold uppercase tracking-[3px] text-[#b18b3e] sm:text-sm">
-              Fokus Pengabdian
+              Bidang Program
             </p>
 
             <h2 className="text-3xl font-bold text-[#153f32] sm:text-4xl lg:text-5xl">
-              Empat Pilar Utama Yayasan
+              Empat Pilar, Satu Tujuan
             </h2>
 
             <p className="mt-5 text-lg leading-8 text-[#6b756f] sm:text-xl sm:leading-9">
-              Setiap pilar menjadi landasan dalam menjalankan
-              program dan kegiatan yang berorientasi pada
-              kebermanfaatan serta kemandirian masyarakat.
+              Kami berfokus pada kebutuhan sehari-hari, kesiapsiagaan,
+              kesempatan belajar, dan penguatan usaha lokal.
             </p>
           </div>
 
@@ -104,22 +106,37 @@ export default function ProgramPage() {
         </div>
       </section>
 
-      {/* CLOSING */}
-      <section className="bg-white py-20 sm:py-24">
+      {/* AJAKAN BERKONTRIBUSI */}
+      <section className="bg-white px-5 py-20 sm:py-24">
         <div className="container text-center">
           <p className="text-xs font-bold uppercase tracking-[3px] text-[#b18b3e] sm:text-sm">
-            Bersama Kita Bertumbuh
+            Mari Terlibat
           </p>
 
           <h2 className="mx-auto mt-5 max-w-2xl text-3xl font-bold leading-tight text-[#153f32] sm:text-4xl lg:text-5xl">
-            Setiap Kepedulian Menghadirkan Harapan
+            Dukung Program Kami
           </h2>
 
-          <p className="mx-auto mt-5 max-w-xl text-lg leading-8 text-[#6b756f] sm:text-xl sm:leading-9">
-            Mari mengambil bagian dalam berbagai upaya
-            membangun masyarakat yang lebih terampil,
-            tangguh, mandiri, dan berdaya.
+          <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-[#6b756f] sm:text-xl sm:leading-9">
+            Bergabung sebagai anggota atau berdonasi untuk mendukung berbagai
+            program bagi masyarakat.
           </p>
+
+          <div className="mt-8 flex flex-col justify-center gap-4 sm:flex-row">
+            <Link
+              href="/anggota/daftar"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#153f32] px-7 py-3 text-base font-semibold !text-white transition hover:bg-[#102f26] hover:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
+            >
+              Daftar Menjadi Anggota
+            </Link>
+
+            <Link
+              href="/donasi"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#153f32] px-7 py-3 text-base font-semibold text-[#153f32] transition hover:bg-[#edf3ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
+            >
+              Donasi Sekarang
+            </Link>
+          </div>
         </div>
       </section>
     </main>
