@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import ArticleDateTime from "./article-datetime";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -57,28 +58,29 @@ async function getArticle(id: string): Promise<Article | null> {
   return data as Article | null;
 }
 
+// Tanggal artikel merupakan DATE (YYYY-MM-DD).
+// Tanggal kalender harus tetap sama di seluruh zona waktu.
 function formatDate(date: string) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString("id-ID", {
+  if (!date) return "Tanggal belum tersedia";
+
+  const [year, month, day] = date.split("-").map(Number);
+
+  if (!year || !month || !day) {
+    return "Tanggal tidak valid";
+  }
+
+  const parsed = new Date(Date.UTC(year, month - 1, day, 12));
+
+  if (Number.isNaN(parsed.getTime())) {
+    return "Tanggal tidak valid";
+  }
+
+  return new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
     month: "long",
     year: "numeric",
-  });
-}
-
-function formatDateTime(date: string | null) {
-  if (!date) return "Tidak tersedia";
-
-  return (
-    new Date(date).toLocaleString("id-ID", {
-      timeZone: "Asia/Jakarta",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }) + " WIB"
-  );
+    timeZone: "UTC",
+  }).format(parsed);
 }
 
 export async function generateMetadata({
@@ -122,6 +124,7 @@ export default async function DetailBeritaPage({ params }: Props) {
 
       {/* HERO */}
       <section className="relative overflow-hidden bg-[#153f32] py-16 text-white sm:py-20 lg:py-24">
+
         {/* Dekorasi background */}
         <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute -bottom-48 -left-32 h-[500px] w-[500px] rounded-full border border-white/10" />
@@ -150,6 +153,8 @@ export default async function DetailBeritaPage({ params }: Props) {
             </h1>
 
             <div className="mt-9 flex flex-col gap-3 border-t border-white/15 pt-7 text-sm leading-7 text-white/70 sm:text-base">
+
+              {/* TANGGAL ARTIKEL */}
               <p>
                 <span className="font-semibold text-white/90">
                   Tanggal artikel:
@@ -157,21 +162,20 @@ export default async function DetailBeritaPage({ params }: Props) {
                 {formatDate(article.date)}
               </p>
 
-              <p>
-                <span className="font-semibold text-white/90">
-                  Dipublikasikan:
-                </span>{" "}
-                {formatDateTime(article.published_at)}
-              </p>
+              {/* WAKTU PUBLIKASI */}
+              <ArticleDateTime
+                date={article.published_at}
+                label="Dipublikasikan:"
+              />
 
+              {/* WAKTU PEMBARUAN */}
               {article.updated_at && (
-                <p>
-                  <span className="font-semibold text-white/90">
-                    Terakhir diperbarui:
-                  </span>{" "}
-                  {formatDateTime(article.updated_at)}
-                </p>
+                <ArticleDateTime
+                  date={article.updated_at}
+                  label="Terakhir diperbarui:"
+                />
               )}
+
             </div>
           </div>
         </div>
@@ -253,9 +257,9 @@ export default async function DetailBeritaPage({ params }: Props) {
             {/* 8. TOMBOL KEMBALI */}
             <div className="mt-16 border-t border-gray-200 pt-9">
               <Link
-  href="/berita"
-  className="group mb-10 inline-flex items-center gap-3 text-base font-semibold text-white/75 transition-all duration-300 hover:gap-5 hover:text-[#d8b76a]"
->
+                href="/berita"
+                className="group mb-10 inline-flex items-center gap-3 text-base font-semibold text-[#153f32] transition-all duration-300 hover:gap-5 hover:text-[#b4934d]"
+              >
                 <span
                   aria-hidden="true"
                   className="text-xl transition-transform duration-300 group-hover:-translate-x-1"

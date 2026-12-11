@@ -1060,7 +1060,9 @@ export default function AdminAnggotaPage() {
                     <input
                       type="search"
                       value={search}
-                      onChange={(event) => setSearch(event.target.value)}
+                      onChange={(event) =>
+                        setSearch(event.target.value)
+                      }
                       placeholder="Cari nama, email, nomor..."
                       aria-label="Cari anggota"
                       className={`${inputClass} pl-10 sm:w-full`}
@@ -1219,7 +1221,9 @@ export default function AdminAnggotaPage() {
                                   Boolean(updatingId) ||
                                   Boolean(deletingId)
                                 }
-                                onClick={() => void deleteMember(member)}
+                                onClick={() =>
+                                  void deleteMember(member)
+                                }
                                 className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                               >
                                 {deletingId === member.id ? (
@@ -1242,7 +1246,10 @@ export default function AdminAnggotaPage() {
 
                   {!loading && filteredMembers.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="px-6 py-16 text-center">
+                      <td
+                        colSpan={5}
+                        className="px-6 py-16 text-center"
+                      >
                         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#edf2ed] text-[#153f32]">
                           <UserRound size={26} />
                         </div>
@@ -1408,7 +1415,7 @@ export default function AdminAnggotaPage() {
                       href={selectedMember.cvUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#153f32] px-4 py-2 text-xs font-semibold !text-white transition hover:bg-[#102f26] hover:!text-white active:!text-white visited:!text-white focus:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
+                      className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#153f32] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#102f26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
                     >
                       <ExternalLink size={15} />
                       Lihat CV
@@ -1446,7 +1453,7 @@ export default function AdminAnggotaPage() {
 
                     <a
                       href={selectedMember.ktpUrl}
-                      className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#153f32] px-4 py-2 text-xs font-semibold !text-white transition hover:bg-[#102f26] hover:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
+                      className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#153f32] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#102f26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] focus-visible:ring-offset-2"
                     >
                       <Download size={15} />
                       Unduh KTP

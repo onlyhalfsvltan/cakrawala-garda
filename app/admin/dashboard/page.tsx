@@ -434,8 +434,8 @@ export default function AdminDashboardPage() {
         </div>
 
         <nav
-          aria-label="Navigasi administrator"
-          className="flex-1 space-y-7 overflow-y-auto px-4 py-7"
+        aria-label="Navigasi administrator"
+        className="flex-1 space-y-7 overflow-hidden px-4 py-7"
         >
           {visibleMenuGroups.map((group) => (
             <div key={group.title}>
@@ -574,13 +574,10 @@ export default function AdminDashboardPage() {
             <div className="pointer-events-none absolute -bottom-24 right-36 h-48 w-48 rounded-full bg-[#d8b76a]/10" />
 
             <div className="relative z-10 max-w-2xl">
-              <p className="text-sm font-medium text-[#d8b76a]">
-                PANEL ADMINISTRATOR
-              </p>
 
               <h2 className="mt-3 break-words text-2xl font-bold leading-tight sm:text-3xl">
-                Selamat Datang, {adminName}!
-              </h2>
+                Selamat Datang, {adminRole} {adminName.replace(/\s+(super admin|admin yayasan|admin biasa)$/i, "")}!
+                </h2>
 
               <p className="mt-3 text-sm leading-7 text-white/75 sm:text-base">
                 Kelola informasi dan pantau perkembangan Yayasan Cakrawala

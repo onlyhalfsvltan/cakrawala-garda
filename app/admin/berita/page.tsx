@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -106,6 +107,7 @@ const inputClass =
 const BUCKET_NAME = "content-images";
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const SOURCE_TIME_ZONE = "Asia/Jakarta";
 
 function getLocalDate() {
   const now = new Date();
@@ -116,39 +118,52 @@ function getLocalDate() {
     .slice(0, 10);
 }
 
+// Tanggal artikel merupakan tanggal kalender, bukan timestamp.
+// Karena itu tanggal tidak dikonversi ke zona waktu pengunjung.
 function formatDate(date: string | null | undefined) {
   if (!date) return "Tanggal belum ditentukan";
 
-  const parsed = new Date(`${date}T00:00:00`);
+  const [year, month, day] = date.split("-").map(Number);
+
+  if (!year || !month || !day) return "Tanggal tidak valid";
+
+  const parsed = new Date(Date.UTC(year, month - 1, day, 12));
 
   if (Number.isNaN(parsed.getTime())) return "Tanggal tidak valid";
 
-  return parsed.toLocaleDateString("id-ID", {
+  return new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
     month: "long",
     year: "numeric",
-    timeZone: "Asia/Jakarta",
-  });
+    timeZone: "UTC",
+  }).format(parsed);
 }
 
-function formatDateTime(date: string | null | undefined) {
+// Timestamp upload, publikasi, dan pembaruan mengikuti zona waktu browser.
+function formatDateTime(
+  date: string | null | undefined,
+  timeZone: string | null
+) {
   if (!date) return "Belum tersedia";
 
   const parsed = new Date(date);
 
   if (Number.isNaN(parsed.getTime())) return "Tanggal tidak valid";
 
-  return (
-    parsed.toLocaleString("id-ID", {
-      timeZone: "Asia/Jakarta",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }) + " WIB"
-  );
+  const activeTimeZone = timeZone ?? SOURCE_TIME_ZONE;
+
+  const formatted = new Intl.DateTimeFormat("id-ID", {
+    timeZone: activeTimeZone,
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    ...(timeZone ? { timeZoneName: "short" as const } : {}),
+  }).format(parsed);
+
+  return timeZone ? formatted : `${formatted} WIB`;
 }
 
 function getStoragePath(imageUrl: string | null) {
@@ -187,6 +202,17 @@ export default function AdminNewsPage() {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [supabase] = useState(() => createClient());
+
+  // Zona waktu otomatis berdasarkan perangkat administrator.
+  // Nilai null memastikan hasil render awal tetap menggunakan WIB.
+  const [timeZone, setTimeZone] = useState<string | null>(null);
+
+  useEffect(() => {
+    const browserTimeZone =
+      Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    setTimeZone(browserTimeZone || SOURCE_TIME_ZONE);
+  }, []);
 
   // PROFIL ADMINISTRATOR
   const [adminName, setAdminName] = useState("Administrator");
@@ -237,7 +263,6 @@ export default function AdminNewsPage() {
     let active = true;
 
     const getAdminInfo = async () => {
-      // Ambil role dan nama dari API administrator
       try {
         const response = await fetch("/api/admin/role", {
           method: "GET",
@@ -262,7 +287,6 @@ export default function AdminNewsPage() {
         );
       }
 
-      // Ambil foto profil dari tabel profiles
       try {
         const {
           data: { user },
@@ -1366,7 +1390,7 @@ export default function AdminNewsPage() {
                                 Diunggah
                               </p>
                               <p className="mt-1 text-[#6b756f]">
-                                {formatDateTime(item.uploaded_at)}
+                                {formatDateTime(item.uploaded_at, timeZone)}
                               </p>
                             </div>
 
@@ -1380,7 +1404,7 @@ export default function AdminNewsPage() {
                               </p>
                               <p className="mt-1 text-[#6b756f]">
                                 {item.published_at
-                                  ? formatDateTime(item.published_at)
+                                  ? formatDateTime(item.published_at, timeZone)
                                   : "Belum dipublikasikan"}
                               </p>
                             </div>
@@ -1390,7 +1414,7 @@ export default function AdminNewsPage() {
                                 Terakhir diperbarui
                               </p>
                               <p className="mt-1 text-[#6b756f]">
-                                {formatDateTime(item.updated_at)}
+                                {formatDateTime(item.updated_at, timeZone)}
                               </p>
                             </div>
                           </div>
@@ -1581,7 +1605,7 @@ export default function AdminNewsPage() {
                       Tanggal dan jam upload
                     </p>
                     <p className="mt-1 font-medium text-[#153f32]">
-                      {formatDateTime(previewNews.uploaded_at)}
+                      {formatDateTime(previewNews.uploaded_at, timeZone)}
                     </p>
                   </div>
 
@@ -1591,7 +1615,7 @@ export default function AdminNewsPage() {
                     </p>
                     <p className="mt-1 font-medium text-[#153f32]">
                       {previewNews.published_at
-                        ? formatDateTime(previewNews.published_at)
+                        ? formatDateTime(previewNews.published_at, timeZone)
                         : "Belum dipublikasikan"}
                     </p>
                   </div>
@@ -1601,7 +1625,7 @@ export default function AdminNewsPage() {
                       Terakhir diperbarui
                     </p>
                     <p className="mt-1 font-medium text-[#153f32]">
-                      {formatDateTime(previewNews.updated_at)}
+                      {formatDateTime(previewNews.updated_at, timeZone)}
                     </p>
                   </div>
                 </div>

@@ -18,28 +18,65 @@ type Props = {
   articles: Article[];
 };
 
+// Tanggal artikel adalah DATE (YYYY-MM-DD), bukan timestamp.
+// Gunakan UTC agar tanggal tidak bergeser mengikuti zona waktu pengunjung.
 function formatDate(date: string) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString("id-ID", {
+  if (!date) return "Tanggal belum tersedia";
+
+  const [year, month, day] = date.split("-").map(Number);
+
+  if (!year || !month || !day) return "Tanggal tidak valid";
+
+  const parsed = new Date(Date.UTC(year, month - 1, day, 12));
+
+  if (Number.isNaN(parsed.getTime())) return "Tanggal tidak valid";
+
+  return new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
     month: "long",
     year: "numeric",
-  });
+    timeZone: "UTC",
+  }).format(parsed);
 }
 
-function formatDateTime(date: string | null) {
+// Timestamp publikasi mengikuti zona waktu perangkat pengunjung.
+function formatDateTime(
+  date: string | null,
+  timeZone: string | null
+) {
   if (!date) return "Waktu publikasi tidak tersedia";
 
-  return (
-    new Date(date).toLocaleString("id-ID", {
-      timeZone: "Asia/Jakarta",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }) + " WIB"
-  );
+  const parsed = new Date(date);
+
+  if (Number.isNaN(parsed.getTime())) {
+    return "Waktu publikasi tidak valid";
+  }
+
+  // Fallback WIB sebelum zona waktu browser terdeteksi.
+  if (!timeZone) {
+    return (
+      new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Jakarta",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(parsed) + " WIB"
+    );
+  }
+
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone,
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZoneName: "short",
+  }).format(parsed);
 }
 
 export default function BeritaList({ articles }: Props) {
@@ -47,6 +84,16 @@ export default function BeritaList({ articles }: Props) {
   const [sortOrder, setSortOrder] = useState<"terbaru" | "terlama">(
     "terbaru"
   );
+
+  // Deteksi zona waktu otomatis dari browser.
+  const [timeZone, setTimeZone] = useState<string | null>(null);
+
+  useEffect(() => {
+    const browserTimeZone =
+      Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    setTimeZone(browserTimeZone || "Asia/Jakarta");
+  }, []);
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [isVisible, setIsVisible] = useState(false);
@@ -251,51 +298,50 @@ export default function BeritaList({ articles }: Props) {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent opacity-0 transition-opacity duration-700 group-hover:opacity-100" />
                 </div>
 
-                
-{/* KONTEN BERITA */}
-<div className="flex min-h-[360px] flex-col p-5 sm:min-h-[390px] sm:p-6 lg:p-7">
-  <div className="mb-5 flex flex-wrap items-center gap-3 text-sm">
-    <span className="rounded-full bg-[#153f32]/10 px-4 py-2 text-sm font-bold text-[#153f32] transition-colors duration-300 group-hover:bg-[#153f32] group-hover:text-white">
-      {item.category}
-    </span>
+                {/* KONTEN BERITA */}
+                <div className="flex min-h-[360px] flex-col p-5 sm:min-h-[390px] sm:p-6 lg:p-7">
+                  <div className="mb-5 flex flex-wrap items-center gap-3 text-sm">
+                    <span className="rounded-full bg-[#153f32]/10 px-4 py-2 text-sm font-bold text-[#153f32] transition-colors duration-300 group-hover:bg-[#153f32] group-hover:text-white">
+                      {item.category}
+                    </span>
 
-    <span className="text-sm text-gray-400">
-      {formatDate(item.date)}
-    </span>
-  </div>
+                    <span className="text-sm text-gray-400">
+                      {formatDate(item.date)}
+                    </span>
+                  </div>
 
-  <h3 className="line-clamp-2 text-xl font-bold leading-snug text-[#153f32] transition-colors duration-300 group-hover:text-[#b4934d] sm:text-2xl">
-    {item.title}
-  </h3>
+                  <h3 className="line-clamp-2 text-xl font-bold leading-snug text-[#153f32] transition-colors duration-300 group-hover:text-[#b4934d] sm:text-2xl">
+                    {item.title}
+                  </h3>
 
-  {item.excerpt?.trim() && (
-    <p className="mt-4 line-clamp-3 text-base leading-8 text-gray-600">
-      {item.excerpt}
-    </p>
-  )}
+                  {item.excerpt?.trim() && (
+                    <p className="mt-4 line-clamp-3 text-base leading-8 text-gray-600">
+                      {item.excerpt}
+                    </p>
+                  )}
 
-  <div className="mt-auto pt-6">
-    <div className="border-t border-gray-100 pt-5">
-      <p className="text-sm font-medium text-gray-400">
-        Dipublikasikan
-      </p>
+                  <div className="mt-auto pt-6">
+                    <div className="border-t border-gray-100 pt-5">
+                      <p className="text-sm font-medium text-gray-400">
+                        Dipublikasikan
+                      </p>
 
-      <p className="mt-2 text-sm font-semibold leading-6 text-gray-600">
-        {formatDateTime(item.published_at)}
-      </p>
-    </div>
+                      <p className="mt-2 text-sm font-semibold leading-6 text-gray-600">
+                        {formatDateTime(item.published_at, timeZone)}
+                      </p>
+                    </div>
 
-    {/* BACA SELENGKAPNYA */}
-    <div className="mt-6 flex items-center justify-between">
-      <span className="inline-flex items-center gap-3 text-base font-bold text-[#153f32] transition-all duration-300 group-hover:gap-5 group-hover:text-[#b4934d]">
-        Baca Selengkapnya
-        <span className="text-xl transition-transform duration-300 group-hover:translate-x-2">
-          →
-        </span>
-      </span>
-    </div>
-  </div>
-</div>
+                    {/* BACA SELENGKAPNYA */}
+                    <div className="mt-6 flex items-center justify-between">
+                      <span className="inline-flex items-center gap-3 text-base font-bold text-[#153f32] transition-all duration-300 group-hover:gap-5 group-hover:text-[#b4934d]">
+                        Baca Selengkapnya
+                        <span className="text-xl transition-transform duration-300 group-hover:translate-x-2">
+                          →
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </Link>
             </article>
           ))}

@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -225,7 +226,6 @@ async function createCroppedImage(
 
 export default function AdminGalleryPage() {
   const pathname = usePathname();
-
   const supabase = useMemo(() => createClient(), []);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -240,6 +240,7 @@ export default function AdminGalleryPage() {
   const [adminName, setAdminName] = useState("Administrator");
   const [adminRole, setAdminRole] = useState("Admin Yayasan");
   const [adminAvatarUrl, setAdminAvatarUrl] = useState<string | null>(null);
+  const [adminAvatarError, setAdminAvatarError] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -272,9 +273,11 @@ export default function AdminGalleryPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-  const imageRef = useRef("");
 
-  // Mencatat aktivitas administrator ke database.
+  const imageRef = useRef("");
+  const cropSourceRef = useRef("");
+
+  // Mencatat aktivitas administrator.
   // Kegagalan pencatatan tidak membatalkan proses utama galeri.
   const recordAdminActivity = async (
     action: string,
@@ -308,9 +311,12 @@ export default function AdminGalleryPage() {
     }
   };
 
-  const fetchGallery = useCallback(async () => {
+  const fetchGallery = useCallback(async (clearError = true) => {
     setLoading(true);
-    setErrorMessage("");
+
+    if (clearError) {
+      setErrorMessage("");
+    }
 
     try {
       const { data, error } = await supabase
@@ -384,7 +390,8 @@ export default function AdminGalleryPage() {
     };
   }, []);
 
-  // Mengambil foto profil administrator yang sudah diperbarui.
+  // Mengambil foto dan nama profil administrator.
+  // Endpoint mengembalikan data profil di dalam properti "profile".
   useEffect(() => {
     let active = true;
 
@@ -401,22 +408,26 @@ export default function AdminGalleryPage() {
         }
 
         const data = await response.json();
+        const profile = data.profile;
 
         if (!active) {
           return;
         }
 
-        setAdminAvatarUrl(
-          typeof data.avatar_url === "string" && data.avatar_url.trim()
-            ? data.avatar_url.trim()
-            : null
-        );
+        const avatar =
+          typeof profile?.avatar_url === "string" &&
+          profile.avatar_url.trim()
+            ? profile.avatar_url.trim()
+            : null;
+
+        setAdminAvatarUrl(avatar);
+        setAdminAvatarError(false);
 
         if (
-          typeof data.full_name === "string" &&
-          data.full_name.trim()
+          typeof profile?.full_name === "string" &&
+          profile.full_name.trim()
         ) {
-          setAdminName(data.full_name.trim());
+          setAdminName(profile.full_name.trim());
         }
       } catch (error) {
         console.error(
@@ -433,33 +444,53 @@ export default function AdminGalleryPage() {
     };
   }, []);
 
+  // Sinkronisasi URL preview dengan ref.
   useEffect(() => {
     imageRef.current = image;
   }, [image]);
 
   useEffect(() => {
+    cropSourceRef.current = cropSource;
+  }, [cropSource]);
+
+  // Bersihkan seluruh URL sementara saat komponen dilepas.
+  useEffect(() => {
     return () => {
       if (imageRef.current.startsWith("blob:")) {
         URL.revokeObjectURL(imageRef.current);
       }
+
+      if (cropSourceRef.current.startsWith("blob:")) {
+        URL.revokeObjectURL(cropSourceRef.current);
+      }
     };
   }, []);
+
+  const revokePreview = () => {
+    if (imageRef.current.startsWith("blob:")) {
+      URL.revokeObjectURL(imageRef.current);
+    }
+
+    imageRef.current = "";
+  };
+
+  const revokeCropSource = () => {
+    if (cropSourceRef.current.startsWith("blob:")) {
+      URL.revokeObjectURL(cropSourceRef.current);
+    }
+
+    cropSourceRef.current = "";
+    setCropSource("");
+  };
 
   const closeModal = useCallback(() => {
     if (saving) {
       return;
     }
 
-    if (imageRef.current.startsWith("blob:")) {
-      URL.revokeObjectURL(imageRef.current);
-    }
+    revokePreview();
+    revokeCropSource();
 
-    if (cropSource) {
-      URL.revokeObjectURL(cropSource);
-    }
-
-    imageRef.current = "";
-    setCropSource("");
     setCropFile(null);
     setCropModalOpen(false);
     setCroppedAreaPixels(null);
@@ -474,7 +505,7 @@ export default function AdminGalleryPage() {
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
-  }, [saving, cropSource]);
+  }, [saving]);
 
   useEffect(() => {
     if (!isModalOpen) {
@@ -545,20 +576,9 @@ export default function AdminGalleryPage() {
     });
   }, [gallery, search, filterCategory]);
 
-  const revokePreview = () => {
-    if (imageRef.current.startsWith("blob:")) {
-      URL.revokeObjectURL(imageRef.current);
-    }
-
-    imageRef.current = "";
-  };
-
   const resetForm = () => {
     revokePreview();
-
-    if (cropSource) {
-      URL.revokeObjectURL(cropSource);
-    }
+    revokeCropSource();
 
     setEditingId(null);
     setFormData(emptyForm);
@@ -566,7 +586,6 @@ export default function AdminGalleryPage() {
     setSelectedFile(null);
     setImageError("");
     setCropModalOpen(false);
-    setCropSource("");
     setCropFile(null);
     setCroppedAreaPixels(null);
 
@@ -625,7 +644,11 @@ export default function AdminGalleryPage() {
       return;
     }
 
+    revokeCropSource();
+
     const sourceUrl = URL.createObjectURL(file);
+    cropSourceRef.current = sourceUrl;
+
     const probe = new Image();
 
     probe.onload = () => {
@@ -635,6 +658,13 @@ export default function AdminGalleryPage() {
         setOriginalAspect(ratio);
         setCropAspect(ratio);
       }
+    };
+
+    probe.onerror = () => {
+      revokeCropSource();
+      setCropFile(null);
+      setCropModalOpen(false);
+      setImageError("File gambar tidak dapat dibaca.");
     };
 
     probe.src = sourceUrl;
@@ -665,11 +695,8 @@ export default function AdminGalleryPage() {
   );
 
   const cancelCrop = () => {
-    if (cropSource) {
-      URL.revokeObjectURL(cropSource);
-    }
+    revokeCropSource();
 
-    setCropSource("");
     setCropFile(null);
     setCroppedAreaPixels(null);
     setCropModalOpen(false);
@@ -703,8 +730,8 @@ export default function AdminGalleryPage() {
       setImage(previewUrl);
       setImageError("");
 
-      URL.revokeObjectURL(cropSource);
-      setCropSource("");
+      revokeCropSource();
+
       setCropFile(null);
       setCroppedAreaPixels(null);
       setCropModalOpen(false);
@@ -827,6 +854,7 @@ export default function AdminGalleryPage() {
 
     let uploadedImageUrl: string | null = null;
     let databaseSaved = false;
+    let storageWarning = "";
 
     try {
       const {
@@ -883,7 +911,14 @@ export default function AdminGalleryPage() {
           currentItem?.image_url &&
           currentItem.image_url !== imageUrl
         ) {
-          await removeStorageFile(currentItem.image_url);
+          const removed = await removeStorageFile(
+            currentItem.image_url
+          );
+
+          if (!removed) {
+            storageWarning =
+              "Data galeri berhasil diperbarui, tetapi foto lama gagal dihapus dari Storage.";
+          }
         }
 
         await recordAdminActivity(
@@ -917,7 +952,11 @@ export default function AdminGalleryPage() {
       resetForm();
       setIsModalOpen(false);
 
-      await fetchGallery();
+      await fetchGallery(false);
+
+      if (storageWarning) {
+        setErrorMessage(storageWarning);
+      }
     } catch (error) {
       console.error("Gagal menyimpan galeri:", error);
 
@@ -1140,15 +1179,16 @@ export default function AdminGalleryPage() {
 
       <section className="min-w-0 lg:pl-72">
         <div className="mx-auto max-w-[1440px] space-y-7 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
-          <header className="flex items-center justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-4">
+          {/* HEADER */}
+          <header className="flex items-center justify-between gap-3 sm:gap-4">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
                 aria-label="Buka menu navigasi"
-                aria-expanded={sidebarOpen}
                 aria-controls="admin-sidebar"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#e5e8e2] bg-white text-[#153f32] transition hover:bg-[#f4f6f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b18d42] lg:hidden"
+                aria-expanded={sidebarOpen}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#e5e8e2] bg-white text-[#153f32] transition hover:bg-[#f4f6f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#153f32] lg:hidden"
               >
                 <Menu size={21} />
               </button>
@@ -1164,27 +1204,27 @@ export default function AdminGalleryPage() {
               </div>
             </div>
 
-            <div className="flex min-w-0 shrink-0 items-center gap-3">
-              {adminAvatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={adminAvatarUrl}
-                  alt={`Foto profil ${adminName}`}
-                  className="h-10 w-10 shrink-0 rounded-full border border-[#e5e8e2] bg-white object-cover"
-                />
-              ) : (
-                <div
-                  aria-label={`Administrator ${adminName}`}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]"
-                >
-                  {adminInitial}
-                </div>
-              )}
+            {/* ADMIN PROFILE */}
+            <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e5e8e2] bg-[#153f32] text-sm font-bold uppercase text-[#d8b76a]">
+                {adminAvatarUrl && !adminAvatarError ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={adminAvatarUrl}
+                    alt="Foto profil administrator"
+                    onError={() => setAdminAvatarError(true)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  adminInitial
+                )}
+              </div>
 
               <div className="hidden min-w-0 sm:block">
-                <p className="max-w-[200px] truncate text-sm font-bold text-[#153f32]">
+                <p className="max-w-[160px] truncate text-sm font-bold text-[#153f32] md:max-w-[200px]">
                   {adminName}
                 </p>
+
                 <p className="text-xs text-[#929b94]">
                   {adminRole}
                 </p>

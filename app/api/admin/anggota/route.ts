@@ -13,12 +13,32 @@ const UUID_REGEX =
 const CV_BUCKET = "member-cvs";
 const KTP_BUCKET = "member-ktps";
 const SIGNED_URL_EXPIRY = 300;
+const MAX_ADMIN_NOTES_LENGTH = 2000;
 
 function jsonError(error: string, status: number) {
-  return NextResponse.json({ error }, { status });
+  return NextResponse.json(
+    { error },
+    {
+      status,
+      headers: {
+        "Cache-Control": "private, no-store, max-age=0",
+      },
+    }
+  );
 }
 
-// Memeriksa sesi dan hak akses administrator.
+function jsonSuccess(data: unknown, status = 200) {
+  return NextResponse.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store, max-age=0",
+    },
+  });
+}
+
+// ==================================================
+// Verifikasi sesi dan hak akses administrator
+// ==================================================
 async function verifyAdmin() {
   const supabase = await createClient();
 
@@ -77,6 +97,68 @@ async function verifyAdmin() {
 }
 
 // ==================================================
+// Verifikasi asal permintaan untuk PATCH dan DELETE
+// ==================================================
+function verifyRequestOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  const requestOrigin = new URL(request.url).origin;
+
+  if (!origin || origin !== requestOrigin) {
+    return jsonError("Permintaan tidak diizinkan.", 403);
+  }
+
+  return null;
+}
+
+// ==================================================
+// Verifikasi Content-Type JSON
+// ==================================================
+function verifyJsonContentType(request: Request) {
+  const contentType = request.headers.get("content-type");
+
+  if (!contentType?.toLowerCase().includes("application/json")) {
+    return jsonError("Format permintaan tidak valid.", 415);
+  }
+
+  return null;
+}
+
+// ==================================================
+// Membaca dan memvalidasi JSON
+// ==================================================
+async function parseJsonBody(
+  request: Request
+): Promise<
+  | { body: Record<string, unknown>; response: null }
+  | { body: null; response: NextResponse }
+> {
+  try {
+    const parsedBody: unknown = await request.json();
+
+    if (
+      !parsedBody ||
+      typeof parsedBody !== "object" ||
+      Array.isArray(parsedBody)
+    ) {
+      return {
+        body: null,
+        response: jsonError("Data permintaan tidak valid.", 400),
+      };
+    }
+
+    return {
+      body: parsedBody as Record<string, unknown>,
+      response: null,
+    };
+  } catch {
+    return {
+      body: null,
+      response: jsonError("Format JSON tidak valid.", 400),
+    };
+  }
+}
+
+// ==================================================
 // GET: Mengambil seluruh data anggota
 // ==================================================
 export async function GET() {
@@ -110,7 +192,11 @@ export async function GET() {
 
     if (error) {
       console.error("Gagal mengambil pendaftaran:", error);
-      return jsonError("Gagal mengambil data anggota.", 500);
+
+      return jsonError(
+        "Gagal mengambil data anggota.",
+        500
+      );
     }
 
     // Mengambil email pengguna dari Supabase Auth.
@@ -145,25 +231,29 @@ export async function GET() {
         );
       }
 
-      if (data.users.length < perPage) break;
+      if (data.users.length < perPage) {
+        break;
+      }
 
       page++;
     }
 
-    // Membuat signed URL CV dan KTP dari bucket private.
+    // Membuat signed URL untuk CV dan KTP.
     const members = await Promise.all(
       (applications ?? []).map(async (application) => {
         let cvUrl: string | null = null;
         let ktpUrl: string | null = null;
 
         if (application.cv_url) {
-          const { data: signedUrlData, error: signedUrlError } =
-            await supabaseAdmin.storage
-              .from(CV_BUCKET)
-              .createSignedUrl(
-                application.cv_url,
-                SIGNED_URL_EXPIRY
-              );
+          const {
+            data: signedUrlData,
+            error: signedUrlError,
+          } = await supabaseAdmin.storage
+            .from(CV_BUCKET)
+            .createSignedUrl(
+              application.cv_url,
+              SIGNED_URL_EXPIRY
+            );
 
           if (signedUrlError) {
             console.error(
@@ -176,16 +266,18 @@ export async function GET() {
         }
 
         if (application.ktp_url) {
-          const { data: signedUrlData, error: signedUrlError } =
-            await supabaseAdmin.storage
-              .from(KTP_BUCKET)
-              .createSignedUrl(
-                application.ktp_url,
-                SIGNED_URL_EXPIRY,
-                {
-                  download: "ktp",
-                }
-              );
+          const {
+            data: signedUrlData,
+            error: signedUrlError,
+          } = await supabaseAdmin.storage
+            .from(KTP_BUCKET)
+            .createSignedUrl(
+              application.ktp_url,
+              SIGNED_URL_EXPIRY,
+              {
+                download: "ktp",
+              }
+            );
 
           if (signedUrlError) {
             console.error(
@@ -201,7 +293,8 @@ export async function GET() {
           id: application.id,
           userId: application.user_id,
           name: application.full_name,
-          email: emailByUserId.get(application.user_id) ?? "",
+          email:
+            emailByUserId.get(application.user_id) ?? "",
           phone: application.phone ?? "",
           address: application.address ?? "",
           reason: application.reason,
@@ -217,17 +310,14 @@ export async function GET() {
       })
     );
 
-    return NextResponse.json(
-      { members },
-      {
-        headers: {
-          "Cache-Control": "private, no-store, max-age=0",
-        },
-      }
-    );
+    return jsonSuccess({ members });
   } catch (error) {
     console.error("Admin anggota GET error:", error);
-    return jsonError("Terjadi kesalahan pada server.", 500);
+
+    return jsonError(
+      "Terjadi kesalahan pada server.",
+      500
+    );
   }
 }
 
@@ -236,55 +326,41 @@ export async function GET() {
 // ==================================================
 export async function PATCH(request: Request) {
   try {
-    // Pemeriksaan asal permintaan.
-    const origin = request.headers.get("origin");
-    const requestOrigin = new URL(request.url).origin;
+    const originError = verifyRequestOrigin(request);
 
-    if (!origin || origin !== requestOrigin) {
-      return jsonError("Permintaan tidak diizinkan.", 403);
-    }
+    if (originError) return originError;
 
-    // Pastikan request menggunakan JSON.
-    if (
-      !request.headers
-        .get("content-type")
-        ?.includes("application/json")
-    ) {
-      return jsonError("Format permintaan tidak valid.", 415);
-    }
+    const contentTypeError = verifyJsonContentType(request);
 
-    // Memeriksa hak akses administrator.
+    if (contentTypeError) return contentTypeError;
+
     const { user, response } = await verifyAdmin();
 
     if (response) return response;
-    if (!user) return jsonError("Unauthorized.", 401);
 
-    // Membaca dan memvalidasi JSON.
-    let body: Record<string, unknown>;
+    if (!user) {
+      return jsonError("Unauthorized.", 401);
+    }
 
-    try {
-      const parsedBody: unknown = await request.json();
+    const { body, response: bodyError } =
+      await parseJsonBody(request);
 
-      if (
-        !parsedBody ||
-        typeof parsedBody !== "object" ||
-        Array.isArray(parsedBody)
-      ) {
-        return jsonError("Data permintaan tidak valid.", 400);
-      }
-
-      body = parsedBody as Record<string, unknown>;
-    } catch {
-      return jsonError("Format JSON tidak valid.", 400);
+    if (bodyError || !body) {
+      return bodyError!;
     }
 
     const id =
-      typeof body.id === "string" ? body.id.trim() : "";
+      typeof body.id === "string"
+        ? body.id.trim()
+        : "";
 
     const status = body.status;
 
     if (!UUID_REGEX.test(id)) {
-      return jsonError("ID pengajuan tidak valid.", 400);
+      return jsonError(
+        "ID pengajuan tidak valid.",
+        400
+      );
     }
 
     if (
@@ -313,16 +389,16 @@ export async function PATCH(request: Request) {
       adminNotes = body.admin_notes.trim();
     }
 
-    if (adminNotes.length > 2000) {
+    if (adminNotes.length > MAX_ADMIN_NOTES_LENGTH) {
       return jsonError(
-        "Catatan administrator maksimal 2000 karakter.",
+        `Catatan administrator maksimal ${MAX_ADMIN_NOTES_LENGTH} karakter.`,
         400
       );
     }
 
     const supabaseAdmin = createAdminClient();
 
-    // Perbarui status dan profil melalui satu transaksi database.
+    // Memperbarui status dan profil melalui satu transaksi database.
     const { data, error } = await supabaseAdmin.rpc(
       "admin_review_membership_application",
       {
@@ -374,13 +450,17 @@ export async function PATCH(request: Request) {
       );
     }
 
-    return NextResponse.json({
+    return jsonSuccess({
       message: "Status anggota berhasil diperbarui.",
       member: data,
     });
   } catch (error) {
     console.error("Admin anggota PATCH error:", error);
-    return jsonError("Terjadi kesalahan pada server.", 500);
+
+    return jsonError(
+      "Terjadi kesalahan pada server.",
+      500
+    );
   }
 }
 
@@ -389,66 +469,50 @@ export async function PATCH(request: Request) {
 // ==================================================
 export async function DELETE(request: Request) {
   try {
-    // Pemeriksaan asal permintaan.
-    const origin = request.headers.get("origin");
-    const requestOrigin = new URL(request.url).origin;
+    const originError = verifyRequestOrigin(request);
 
-    if (!origin || origin !== requestOrigin) {
-      return jsonError("Permintaan tidak diizinkan.", 403);
-    }
+    if (originError) return originError;
 
-    // Pastikan request menggunakan JSON.
-    if (
-      !request.headers
-        .get("content-type")
-        ?.includes("application/json")
-    ) {
-      return jsonError("Format permintaan tidak valid.", 415);
-    }
+    const contentTypeError = verifyJsonContentType(request);
 
-    // Memeriksa hak akses administrator.
-    const { user, response } = await verifyAdmin();
+    if (contentTypeError) return contentTypeError;
+
+    const { response } = await verifyAdmin();
 
     if (response) return response;
-    if (!user) return jsonError("Unauthorized.", 401);
 
-    // Membaca dan memvalidasi JSON.
-    let body: Record<string, unknown>;
+    const { body, response: bodyError } =
+      await parseJsonBody(request);
 
-    try {
-      const parsedBody: unknown = await request.json();
-
-      if (
-        !parsedBody ||
-        typeof parsedBody !== "object" ||
-        Array.isArray(parsedBody)
-      ) {
-        return jsonError("Data permintaan tidak valid.", 400);
-      }
-
-      body = parsedBody as Record<string, unknown>;
-    } catch {
-      return jsonError("Format JSON tidak valid.", 400);
+    if (bodyError || !body) {
+      return bodyError!;
     }
 
     const id =
-      typeof body.id === "string" ? body.id.trim() : "";
+      typeof body.id === "string"
+        ? body.id.trim()
+        : "";
 
     if (!UUID_REGEX.test(id)) {
-      return jsonError("ID pendaftaran tidak valid.", 400);
+      return jsonError(
+        "ID pendaftaran tidak valid.",
+        400
+      );
     }
 
     const supabaseAdmin = createAdminClient();
 
     // Hanya menghapus pendaftaran berstatus rejected.
-    const { data: deletedMember, error: deleteError } =
-      await supabaseAdmin
-        .from("membership_applications")
-        .delete()
-        .eq("id", id)
-        .eq("status", "rejected")
-        .select("id, user_id, full_name, cv_url, ktp_url")
-        .maybeSingle();
+    const {
+      data: deletedMember,
+      error: deleteError,
+    } = await supabaseAdmin
+      .from("membership_applications")
+      .delete()
+      .eq("id", id)
+      .eq("status", "rejected")
+      .select("id, user_id, full_name, cv_url, ktp_url")
+      .maybeSingle();
 
     if (deleteError) {
       console.error(
@@ -508,7 +572,7 @@ export async function DELETE(request: Request) {
       }
     }
 
-    return NextResponse.json({
+    return jsonSuccess({
       message: "Data pendaftaran anggota berhasil dihapus.",
       deletedMember: {
         id: deletedMember.id,

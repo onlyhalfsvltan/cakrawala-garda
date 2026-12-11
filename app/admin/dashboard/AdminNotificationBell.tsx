@@ -336,156 +336,170 @@ export default function AdminNotificationBell() {
         )}
       </button>
 
-      {open && (
-        <>
-          {/* Overlay */}
+      
+{open && (
+  <>
+    {/* Overlay */}
+    <button
+      type="button"
+      aria-label="Tutup notifikasi"
+      className="fixed inset-0 z-40 cursor-default"
+      onClick={() => setOpen(false)}
+    />
+
+    {/* Panel notifikasi responsif */}
+    <div
+      className="
+        fixed z-50
+        right-3 sm:right-5
+        top-[4.5rem] sm:top-20
+        w-[calc(100vw-1.5rem)]
+        max-w-[380px]
+        max-h-[min(420px,calc(100dvh-7rem))]
+        overflow-hidden
+        rounded-2xl
+        border border-gray-200
+        bg-white
+        shadow-xl
+        flex flex-col
+      "
+      role="dialog"
+      aria-label="Daftar notifikasi administrator"
+    >
+      {/* Header */}
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-4 py-3">
+        <div className="min-w-0">
+          <h3 className="text-sm font-bold text-gray-900">
+            Notifikasi
+          </h3>
+
+          <p className="text-xs text-gray-500">
+            {unreadCount > 0
+              ? `${unreadCount} notifikasi belum dibaca`
+              : "Semua sudah dibaca"}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={() => void markAllAsRead()}
+              disabled={updating}
+              title="Tandai semua dibaca"
+              aria-label="Tandai semua notifikasi sudah dibaca"
+              className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-green-700 disabled:opacity-50"
+            >
+              {updating ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <CheckCheck size={17} />
+              )}
+            </button>
+          )}
+
           <button
             type="button"
-            aria-label="Tutup notifikasi"
-            className="fixed inset-0 z-40 cursor-default"
             onClick={() => setOpen(false)}
-          />
+            className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100"
+            aria-label="Tutup notifikasi"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      </div>
 
-          {/* Panel notifikasi */}
-          <div className="absolute right-0 top-12 z-50 w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl">
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-              <div>
-                <h3 className="text-sm font-bold text-gray-900">
-                  Notifikasi
-                </h3>
-
-                <p className="text-xs text-gray-500">
-                  {unreadCount > 0
-                    ? `${unreadCount} notifikasi belum dibaca`
-                    : "Semua sudah dibaca"}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {unreadCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => void markAllAsRead()}
-                    disabled={updating}
-                    title="Tandai semua dibaca"
-                    className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-green-700 disabled:opacity-50"
-                  >
-                    {updating ? (
-                      <Loader2
-                        size={16}
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <CheckCheck size={17} />
-                    )}
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100"
-                  aria-label="Tutup"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-            </div>
-
-            {/* Daftar notifikasi */}
-            <div className="max-h-[440px] overflow-y-auto">
-              {loading ? (
-                <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-500">
-                  <Loader2
-                    size={17}
-                    className="animate-spin"
-                  />
-                  Memuat notifikasi...
-                </div>
-              ) : notifications.length === 0 ? (
-                <div className="px-5 py-10 text-center">
-                  <Bell
-                    size={28}
-                    className="mx-auto mb-3 text-gray-300"
-                  />
-
-                  <p className="text-sm font-medium text-gray-700">
-                    Belum ada notifikasi
-                  </p>
-
-                  <p className="mt-1 text-xs text-gray-400">
-                    Pemberitahuan aktivitas anggota, agenda,
-                    dan donasi akan muncul di sini.
-                  </p>
-                </div>
-              ) : (
-                notifications.map((notification) => (
-                  <button
-                    key={notification.id}
-                    type="button"
-                    onClick={() =>
-                      void handleNotificationClick(notification)
-                    }
-                    className={`w-full border-b border-gray-100 px-4 py-3 text-left transition hover:bg-gray-50 ${
-                      !notification.is_read
-                        ? "bg-green-50/40"
-                        : "bg-white"
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      {/* Ikon kategori */}
-                      <span
-                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${getNotificationColor(
-                          notification
-                        )}`}
-                      >
-                        {getNotificationIcon(notification)}
-                      </span>
-
-                      {/* Konten */}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <p
-                            className={`text-sm ${
-                              notification.is_read
-                                ? "font-medium text-gray-700"
-                                : "font-bold text-gray-900"
-                            }`}
-                          >
-                            {notification.title}
-                          </p>
-
-                          {!notification.is_read && (
-                            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-600" />
-                          )}
-                        </div>
-
-                        <p className="mt-1 text-xs leading-relaxed text-gray-600">
-                          {notification.message}
-                        </p>
-
-                        <p className="mt-2 text-[10px] text-gray-400">
-                          {formatDate(notification.created_at)}
-                        </p>
-                      </div>
-                    </div>
-                  </button>
-                ))
-              )}
-            </div>
-
-            {/* Footer */}
-            {notifications.length > 0 && (
-              <div className="border-t border-gray-100 bg-gray-50 px-4 py-2">
-                <p className="text-center text-[11px] text-gray-400">
-                  Menampilkan maksimal 15 notifikasi terbaru
-                </p>
-              </div>
-            )}
+      {/* Daftar notifikasi */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-500">
+            <Loader2 size={17} className="animate-spin" />
+            Memuat notifikasi...
           </div>
-        </>
+        ) : notifications.length === 0 ? (
+          <div className="px-5 py-10 text-center">
+            <Bell
+              size={28}
+              className="mx-auto mb-3 text-gray-300"
+            />
+
+            <p className="text-sm font-medium text-gray-700">
+              Belum ada notifikasi
+            </p>
+
+            <p className="mt-1 text-xs leading-relaxed text-gray-400">
+              Pemberitahuan aktivitas anggota, agenda,
+              dan donasi akan muncul di sini.
+            </p>
+          </div>
+        ) : (
+          notifications.map((notification) => (
+            <button
+              key={notification.id}
+              type="button"
+              onClick={() =>
+                void handleNotificationClick(notification)
+              }
+              className={`w-full border-b border-gray-100 px-4 py-3 text-left transition hover:bg-gray-50 ${
+                !notification.is_read
+                  ? "bg-green-50/40"
+                  : "bg-white"
+              }`}
+            >
+              <div className="flex min-w-0 items-start gap-3">
+                {/* Ikon kategori */}
+                <span
+                  className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${getNotificationColor(
+                    notification
+                  )}`}
+                >
+                  {getNotificationIcon(notification)}
+                </span>
+
+                {/* Konten */}
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <p
+                      className={`min-w-0 break-words text-sm ${
+                        notification.is_read
+                          ? "font-medium text-gray-700"
+                          : "font-bold text-gray-900"
+                      }`}
+                    >
+                      {notification.title}
+                    </p>
+
+                    {!notification.is_read && (
+                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-600" />
+                    )}
+                  </div>
+
+                  <p className="mt-1 break-words text-xs leading-relaxed text-gray-600">
+                    {notification.message}
+                  </p>
+
+                  <p className="mt-2 text-[10px] text-gray-400">
+                    {formatDate(notification.created_at)}
+                  </p>
+                </div>
+              </div>
+            </button>
+          ))
+        )}
+      </div>
+
+      {/* Footer */}
+      {notifications.length > 0 && (
+        <div className="shrink-0 border-t border-gray-100 bg-gray-50 px-4 py-2">
+          <p className="text-center text-[11px] text-gray-400">
+            Menampilkan maksimal 15 notifikasi terbaru
+          </p>
+        </div>
       )}
+    </div>
+  </>
+)}
+
     </div>
   );
 }

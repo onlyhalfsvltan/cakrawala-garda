@@ -4,6 +4,16 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
+// Batas total request untuk dua file dan overhead multipart.
+const MAX_REQUEST_SIZE = 11 * 1024 * 1024;
+
+type StorageError = {
+  message: string;
+  name?: string;
+  statusCode?: string;
+  error?: string;
+};
+
 function validatePdf(file: File): boolean {
   return (
     file.type === "application/pdf" &&
@@ -28,7 +38,9 @@ async function validateKtp(file: File): Promise<boolean> {
   const bytes = new Uint8Array(await file.arrayBuffer());
 
   if (file.type === "application/pdf") {
-    return new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-";
+    return (
+      new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-"
+    );
   }
 
   if (file.type === "image/jpeg") {
@@ -57,12 +69,7 @@ async function validateKtp(file: File): Promise<boolean> {
 
 function logStorageError(
   label: string,
-  error: {
-    message: string;
-    name?: string;
-    statusCode?: string;
-    error?: string;
-  }
+  error: StorageError
 ) {
   console.error(`[${label}]`, {
     message: error.message,
@@ -72,10 +79,66 @@ function logStorageError(
   });
 }
 
-export async function POST(request: NextRequest) {
-  let uploadedCvPath: string | null = null;
+// Menghapus file yang sudah terunggah jika proses gagal.
+async function cleanupUploadedFiles(
+  cvPath: string | null,
+  ktpPath: string | null
+) {
+  if (!cvPath && !ktpPath) return;
 
   try {
+    const supabase = createAdminClient();
+
+    if (cvPath) {
+      const { error } = await supabase.storage
+        .from("member-cvs")
+        .remove([cvPath]);
+
+      if (error) {
+        logStorageError("CV CLEANUP ERROR", error);
+      }
+    }
+
+    if (ktpPath) {
+      const { error } = await supabase.storage
+        .from("member-ktps")
+        .remove([ktpPath]);
+
+      if (error) {
+        logStorageError("KTP CLEANUP ERROR", error);
+      }
+    }
+  } catch (error) {
+    console.error("DOCUMENT CLEANUP ERROR:", error);
+  }
+}
+
+export async function POST(request: NextRequest) {
+  let uploadedCvPath: string | null = null;
+  let uploadedKtpPath: string | null = null;
+
+  try {
+    // Pemeriksaan awal ukuran request.
+    const contentLength = request.headers.get("content-length");
+
+    if (contentLength) {
+      const requestSize = Number(contentLength);
+
+      if (
+        !Number.isFinite(requestSize) ||
+        requestSize > MAX_REQUEST_SIZE
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Total ukuran dokumen terlalu besar. Maksimal 5 MB untuk setiap file.",
+          },
+          { status: 413 }
+        );
+      }
+    }
+
+    // Membaca data formulir.
     const formData = await request.formData();
 
     const cv = formData.get("cv");
@@ -95,15 +158,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Validasi ukuran CV.
     if (cv.size === 0 || cv.size > MAX_FILE_SIZE) {
       return NextResponse.json(
         {
-          error: "Ukuran CV harus lebih dari 0 dan maksimal 5 MB.",
+          error:
+            "Ukuran CV harus lebih dari 0 dan maksimal 5 MB.",
         },
         { status: 400 }
       );
     }
 
+    // Validasi format CV.
     if (!validatePdf(cv)) {
       return NextResponse.json(
         { error: "CV harus menggunakan format PDF." },
@@ -111,27 +177,34 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Validasi signature CV.
     const cvBytes = new Uint8Array(await cv.arrayBuffer());
+
     const cvSignature = new TextDecoder().decode(
       cvBytes.slice(0, 5)
     );
 
     if (cvSignature !== "%PDF-") {
       return NextResponse.json(
-        { error: "File CV bukan dokumen PDF yang valid." },
-        { status: 400 }
-      );
-    }
-
-    if (ktp.size === 0 || ktp.size > MAX_FILE_SIZE) {
-      return NextResponse.json(
         {
-          error: "Ukuran KTP harus lebih dari 0 dan maksimal 5 MB.",
+          error: "File CV bukan dokumen PDF yang valid.",
         },
         { status: 400 }
       );
     }
 
+    // Validasi ukuran KTP.
+    if (ktp.size === 0 || ktp.size > MAX_FILE_SIZE) {
+      return NextResponse.json(
+        {
+          error:
+            "Ukuran KTP harus lebih dari 0 dan maksimal 5 MB.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Validasi format dan signature KTP.
     if (!(await validateKtp(ktp))) {
       return NextResponse.json(
         {
@@ -142,13 +215,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Membuat Supabase Admin Client.
     const supabase = createAdminClient();
 
+    // Nama file acak agar tidak mudah ditebak.
     const cvPath = `pending/${crypto.randomUUID()}.pdf`;
-    const ktpExtension = ktp.name.split(".").pop()!.toLowerCase();
+
+    const ktpExtension = ktp.name
+      .split(".")
+      .pop()!
+      .toLowerCase();
+
     const ktpPath = `pending/${crypto.randomUUID()}.${ktpExtension}`;
 
-    // LANGKAH 1: Upload CV
+    // LANGKAH 1: Upload CV.
     const cvUpload = await supabase.storage
       .from("member-cvs")
       .upload(cvPath, cvBytes, {
@@ -173,7 +253,7 @@ export async function POST(request: NextRequest) {
 
     uploadedCvPath = cvPath;
 
-    // LANGKAH 2: Upload KTP
+    // LANGKAH 2: Upload KTP.
     const ktpBytes = new Uint8Array(await ktp.arrayBuffer());
 
     const ktpUpload = await supabase.storage
@@ -188,13 +268,7 @@ export async function POST(request: NextRequest) {
       logStorageError("KTP UPLOAD ERROR", ktpUpload.error);
 
       // Hapus CV jika upload KTP gagal.
-      const cleanup = await supabase.storage
-        .from("member-cvs")
-        .remove([cvPath]);
-
-      if (cleanup.error) {
-        console.error("CV CLEANUP ERROR:", cleanup.error);
-      }
+      await cleanupUploadedFiles(uploadedCvPath, null);
 
       uploadedCvPath = null;
 
@@ -209,6 +283,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    uploadedKtpPath = ktpPath;
+
     // Kedua dokumen berhasil diunggah.
     return NextResponse.json({
       success: true,
@@ -218,21 +294,16 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Upload dokumen anggota error:", error);
 
-    if (uploadedCvPath) {
-      const supabase = createAdminClient();
-
-      const cleanup = await supabase.storage
-        .from("member-cvs")
-        .remove([uploadedCvPath]);
-
-      if (cleanup.error) {
-        console.error("CV CLEANUP ERROR:", cleanup.error);
-      }
-    }
+    // Bersihkan semua dokumen yang berhasil diunggah.
+    await cleanupUploadedFiles(
+      uploadedCvPath,
+      uploadedKtpPath
+    );
 
     return NextResponse.json(
       {
-        error: "Terjadi kesalahan saat mengunggah dokumen.",
+        error:
+          "Terjadi kesalahan saat mengunggah dokumen.",
         ...(process.env.NODE_ENV === "development"
           ? {
               debug:
